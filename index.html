@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>우리 가족 가계도</title>
+<meta name="claude:search" content="세대별 카드로 가족을 잇는 가계도 앱입니다. 카드를 눌러 부모·형제·배우자·자녀를 네 방향으로 바로 추가하고, 두 사람의 촌수와 호칭을 계산하며, 생신·기일(음력 포함)을 D-day로 보고 지방을 써 볼 수 있습니다. 족보, 패밀리 트리, 친족 계산기와 비슷합니다.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111a35" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="가계도">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f9,#0b1226);--panel:light-dark(#fff,#111a35);--card:light-dark(#fff,#18234a);--ink:light-dark(#141a26,#e9eefb);--mut:light-dark(#6b7486,#97a3c2);--bd:light-dark(#e2e7ef,#27345f);--pri:#2563eb;--pri2:light-dark(#e8efff,#1c2b5e);--line:light-dark(#b6c0d1,#3d4d7e);--band:light-dark(#e8effc,#142049);--m:#3b82f6;--f:#ec4899;--mc:light-dark(#e6efff,#1f3270);--mt:light-dark(#2563eb,#9dbdff);--fc:light-dark(#ffe4ef,#4b1d3b);--ft:light-dark(#d6336c,#ff9fc4);--gold:#f2b01e;--gc:light-dark(#fff2d3,#4a3a10);--gt:light-dark(#b7791f,#ffd27a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding-top:calc(10px + env(safe-area-inset-top))!important;background:var(--panel);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:6px;padding:10px 8px 10px 16px;flex:none}
+.top .tt{flex:1}
+.top h1{font-size:19px;font-weight:700;margin:0;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top p{margin:0;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
+.ib:hover{background:var(--pri2)}
+</style>
+<header class="top">
+  <div class="tt"><h1 id="hTitle">우리 가족 가계도</h1><p id="hSub">불러오는 중…</p></div>
+  <button class="ib" data-act="search" aria-label="인물 찾기" id="bSearch"></button>
+  <button class="ib" data-act="list" aria-label="세대별 목록" id="bList"></button>
+  <button class="ib" data-act="tab" data-tab="set" aria-label="설정" id="bMore"></button>
+</header>
+
+<style>
+main{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch}
+#wrap{position:absolute;inset:0;overflow:auto;background-color:var(--bg);background-image:radial-gradient(light-dark(#d5dbe6,#1f2b55) 1px,transparent 1.2px);background-size:22px 22px;touch-action:pan-x pan-y}
+#sizer{position:relative}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0}
+#stage>svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.band{position:absolute;left:0;background:var(--band);border-block:1px solid light-dark(#dbe5fb,#1d2c5e)}
+.c{position:absolute;width:172px;height:62px;border-radius:12px;background:var(--card);border:1px solid var(--bd);box-shadow:0 2px 8px #0f1a3612;display:flex;align-items:center;gap:8px;padding:0 8px 0 11px;text-align:start;transition:opacity .2s}
+.c::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:#9aa3b2}
+.c.m::before{background:var(--m)}.c.f::before{background:var(--f)}
+.c.me{border:2px solid var(--gold)}
+.c.sel{border:2px solid var(--pri);box-shadow:0 0 0 5px light-dark(#2563eb22,#2563eb44),0 6px 18px #2563eb30}
+.c.dim{opacity:.32}
+.ct{display:flex;flex-direction:column;line-height:1.2;overflow:hidden}
+.chip{align-self:flex-start;font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:#eef0f4;color:#667085;margin-bottom:2px;white-space:nowrap}
+.m .chip{background:var(--mc);color:var(--mt)}.f .chip{background:var(--fc);color:var(--ft)}
+.me .chip{background:var(--gc);color:var(--gt)}
+.c b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c b em{font-style:normal;font-weight:400;font-size:11px;color:var(--mut);margin-left:3px}
+.c small{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.avw{position:relative;flex:none;display:inline-block}
+.av{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 1px #0000000d}
+.av svg{display:block;width:100%;height:100%}
+.av.dead{filter:grayscale(.75)}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{display:flex;align-items:center;gap:16px;margin-bottom:16px}.phb{flex:none!important;padding:0 16px;cursor:pointer}.ph .lnk{color:#d92d20}
+.gu{position:absolute;right:-3px;bottom:-3px;font-style:normal;font-size:9px;font-weight:700;background:#475569;color:#fff;border-radius:50%;width:17px;height:17px;display:grid;place-items:center;border:2px solid var(--card)}
+.qa svg{display:block}.qa{position:absolute;width:38px;height:38px;line-height:0;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;box-shadow:0 4px 12px #2563eb55;border:3px solid light-dark(#fff,#18234a)}
+.zp{position:absolute;right:12px;bottom:calc(var(--pk,60px) + 12px);background:var(--panel);border:1px solid var(--bd);border-radius:18px;box-shadow:0 6px 20px #0f1a3618;display:flex;flex-direction:column;padding:4px;transition:bottom .2s}
+.zp hr{border:0;border-top:1px solid var(--bd);margin:2px 8px}
+.empty{padding:70px 20px;text-align:center;color:var(--mut)}
+</style>
+<style>
+#peek{position:absolute;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--bd);box-shadow:0 -6px 24px #0f1a3614;border-radius:18px 18px 0 0}
+.hint{display:flex;align-items:center;gap:10px;padding:16px 18px;color:var(--mut);font-size:14px}
+.pk{padding:14px 16px 16px}
+.pkh{display:flex;align-items:center;gap:12px}
+.pkh .nm{flex:1}
+.pkh b{font-size:19px;margin-right:6px}
+.pkh .chip{display:inline-block;vertical-align:2px}
+.pkh small{display:block;color:var(--mut);font-size:14px}
+.btns{display:flex;gap:10px;margin-top:12px}
+.bp,.bs{flex:1;min-height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:15px}
+.bp{background:var(--pri);color:#fff}
+.bs{border:1px solid var(--bd);background:var(--panel)}
+</style>
+<main>
+  <section id="vTree" class="view" style="overflow:hidden">
+    <div id="wrap"><div id="sizer"><div id="stage"></div></div></div>
+    <div class="zp" id="zp">
+      <button class="ib" data-act="zin" aria-label="확대"></button>
+      <button class="ib" data-act="zout" aria-label="축소"></button>
+      <hr>
+      <button class="ib" data-act="fit" aria-label="전체 보기"></button>
+      <button class="ib" data-act="me" aria-label="나에게로"></button>
+    </div>
+    <div id="alert"></div><div id="peek"></div>
+  </section>
+
+<style>
+.pg{max-width:640px;margin:0 auto;padding:16px 16px 30px}
+.pg h2{font-size:22px;margin:4px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.box{background:var(--panel);border:1px solid var(--bd);border-radius:18px;padding:14px;margin-bottom:14px}
+.who{display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:10px;align-items:center}
+.wsel{display:flex;flex-direction:column;gap:8px}
+.wb{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;text-align:start;min-height:64px}
+.wb.a{background:var(--pri2)}.wb.b{background:light-dark(#fff0e6,#3a2416)}
+.wb .k{font-size:12px;font-weight:700;color:var(--pri)}.wb.b .k{color:#d9773a}
+.wb b{display:block;font-size:18px;line-height:1.2}
+.wb .nm{flex:1}
+.sw{width:52px;height:52px;border-radius:50%;background:light-dark(#dbe6ff,#1f3270);color:var(--pri);display:grid;place-items:center}
+.res{background:linear-gradient(135deg,#2f6cf0,#1d4ed8);color:#fff;border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:0 10px 26px #1d4ed844}
+.rh{display:flex;align-items:center;gap:16px}
+.ring{width:84px;height:84px;border-radius:50%;border:2px solid #ffffff66;display:grid;place-items:center;font-size:26px;font-weight:900;flex:none}
+.rh small{opacity:.85;font-size:14px}
+.rh .big{font-size:clamp(30px,8vw,40px);font-weight:900;line-height:1.1}
+.rev{background:#ffffff1f;border-radius:12px;padding:10px 12px;margin-top:14px;font-size:14.5px;display:flex;gap:8px;align-items:center}
+.cat{margin-top:10px;font-size:13px;font-weight:700;opacity:.9}
+.chain h3{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:6px}
+.ch{position:relative;display:flex;align-items:center;gap:12px;padding:6px 0}
+.ch:not(:last-child)::after{content:"";position:absolute;left:21px;top:46px;bottom:-6px;width:2px;background:light-dark(#cdd8f3,#2c3d75)}
+.ch .st{font-size:12px;color:var(--mut);display:block;line-height:1}
+.ch b{font-size:17px}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;background:light-dark(#eef1f6,#22305a);color:var(--mut);margin-left:6px;vertical-align:2px}
+.pill.blue{background:var(--pri2);color:var(--mt)}
+.wide{width:100%}
+.grp{font-size:14px;font-weight:700;color:var(--mut);margin:16px 4px 6px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 6px;border-radius:12px;width:100%;text-align:start;min-height:60px}
+.row:hover{background:var(--pri2)}
+.row .nm{flex:1}
+.row b{display:block;font-size:16px;line-height:1.25}
+.row span.s{font-size:13px;color:var(--mut)}
+.chon{font-size:13px;font-weight:700;color:var(--mt);background:var(--pri2);border-radius:99px;padding:4px 10px;white-space:nowrap}
+.note{font-size:13px;color:var(--mut)}
+</style>
+  <section id="vKin" class="view" hidden><div class="pg" id="kin"></div></section>
+
+<style>
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:6px}
+.chips button{flex:none;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--bd);background:var(--panel);font-size:14.5px}
+.chips button.on{background:var(--pri2);border-color:transparent;color:var(--mt);font-weight:700}
+.ev{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:14px;width:100%;text-align:start;margin-bottom:10px}
+.ev .ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;background:light-dark(#eef1f6,#22305a);color:light-dark(#475569,#b8c4e4)}
+.ev .ico.birth{background:light-dark(#ffe4ea,#4b1d3b);color:#e0456f}
+.ev .ico.wed{background:var(--gc);color:var(--gt)}
+.ev .nm{flex:1}
+.ev b{display:block;font-size:17px;line-height:1.3}
+.ev .s{font-size:14px}
+.ev .s em{font-style:normal;font-size:12px;background:light-dark(#eef1f6,#22305a);border-radius:6px;padding:1px 6px;margin:0 4px;color:var(--mut)}
+.ev .s2{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd{flex:none;font-weight:700;font-size:14px;border-radius:10px;padding:8px 10px;background:light-dark(#eef1f6,#22305a);color:var(--mut)}
+.dd.hot{background:#475569;color:#fff}.dd.today{background:var(--pri);color:#fff}
+.lnk{color:var(--pri);font-weight:700;font-size:15px;display:flex;align-items:center;gap:4px;min-height:44px}
+</style>
+  <section id="vDay" class="view" hidden><div class="pg" id="day"></div></section>
+
+<style>
+label.f{display:block;font-size:13px;color:var(--mut);margin-bottom:12px}
+label.f input,label.f select,label.f textarea,.inp{display:block;width:100%;font-size:16px;min-height:48px;border:1px solid var(--bd);border-radius:12px;background:var(--card);padding:10px 12px;margin-top:4px;color:var(--ink)}
+textarea{min-height:90px;resize:vertical}
+.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;color:var(--ink);margin:-6px 0 8px}
+.ck input{width:22px;height:22px;accent-color:var(--pri)}
+</style>
+  <section id="vSet" class="view" hidden><div class="pg" id="set"></div></section>
+</main>
+
+<style>
+nav.bot{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--panel);border-top:1px solid var(--bd);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav.bot button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12.5px;color:var(--mut);min-height:56px;justify-content:center}
+nav.bot i{display:grid;place-items:center;width:58px;height:32px;border-radius:12px}
+nav.bot .on{color:var(--pri);font-weight:700}
+nav.bot .on i{background:var(--pri2)}
+</style>
+<nav class="bot" id="nav">
+  <button data-act="tab" data-tab="tree" class="on"><i></i>가계도</button>
+  <button data-act="tab" data-tab="kin"><i></i>촌수·호칭</button>
+  <button data-act="tab" data-tab="day"><i></i>기일·생신</button>
+  <button data-act="tab" data-tab="set"><i></i>설정</button>
+</nav>
+
+<style>
+.ov{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:#0b122680}
+.full{background:var(--bg);width:100%;height:100%;display:flex;flex-direction:column}
+.full .bar{display:flex;align-items:center;gap:6px;padding:8px;background:var(--panel);border-bottom:1px solid var(--bd)}
+.full .bar h3{flex:1;margin:0;font-size:18px}
+.full .body{flex:1;overflow:auto;padding:16px}
+.full .body>*{max-width:600px;margin-inline:auto}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.sheet{background:var(--panel);width:min(600px,100%);max-height:90dvh;overflow:auto;border-radius:22px 22px 0 0;padding:10px 18px 22px}
+.grab{width:44px;height:5px;border-radius:9px;background:var(--bd);margin:2px auto 14px}
+.sh-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.sh-h b{display:block;font-size:20px}
+.dbox{background:light-dark(#eef1f6,#1a2550);border-radius:14px;padding:14px;display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.dbox b{font-size:20px;display:block}
+.dbox span{font-size:13px;color:var(--mut)}
+.dl{display:grid;grid-template-columns:28px 76px minmax(0,1fr);gap:10px;align-items:center;padding:8px 2px;font-size:15px}
+.dl span{color:var(--mut)}
+.mi{display:flex;align-items:center;gap:14px;width:100%;padding:14px 8px;border-radius:12px;font-size:16px;text-align:start}
+.mi:hover{background:var(--pri2)}
+.mi i{width:40px;height:40px;border-radius:50%;background:var(--pri2);color:var(--pri);display:grid;place-items:center;flex:none}
+.paper{background:#fbf8f0;color:#1d1a16;border:1px solid #e3dccb;border-radius:6px;margin:6px auto 14px;width:150px;min-height:420px;display:flex;justify-content:center;align-items:center;padding:24px 0;box-shadow:0 8px 24px #0002}
+.paper div{writing-mode:vertical-rl;font:700 30px/1.3 "Noto Serif KR",serif;letter-spacing:6px}
+nav.bot i.nb{width:auto;border-radius:9px;place-items:center;position:absolute;top:4px;right:calc(50% - 24px);min-width:18px;height:18px;border-radius:9px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;font-style:normal}
+nav.bot button{position:relative}
+.alert{position:absolute;left:12px;right:12px;top:10px;z-index:3;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--bd);border-left:4px solid var(--pri);border-radius:14px;padding:8px 6px 8px 12px;box-shadow:0 6px 20px #0f1a3620;max-width:520px;margin:auto}
+.alert .nm{flex:1;font-size:14.5px;line-height:1.35;text-align:start}.alert .nm b{display:block}
+.alert .ai{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--pri2);color:var(--pri);flex:none}
+.bk{width:794px;height:1123px;background:#fbf9f4;color:#1d2420;padding:64px 56px;position:relative;overflow:hidden;font:16px/1.6 "Noto Sans KR",sans-serif;text-align:start;--card:#fff;--bd:#e2e7ef;--line:#b6c0d1;--mut:#6b7486;--ink:#141a26;--band:#eef3fb;--mc:#e6efff;--mt:#2563eb;--fc:#ffe4ef;--ft:#d6336c;--gc:#fff2d3;--gt:#b7791f;--gold:#f2b01e;--pri:#2563eb}
+.bk h2{font:700 34px/1.2 "Noto Serif KR",serif;color:#1f4d3a;margin:0;padding-bottom:14px;border-bottom:2px solid #1f4d3a}
+.bk .lead{color:#5b6b62;margin:10px 0 18px;font-size:17px}
+.bk .pn{position:absolute;bottom:30px;left:0;right:0;text-align:center;color:#9aa59f;font-size:13px}
+.bk.cover{padding:40px}
+.cov{height:100%;border:2px solid #1f4d3a;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:inset 0 0 0 8px #fbf9f4,inset 0 0 0 9px #1f4d3a}
+.cov h1{font:700 56px/1.15 "Noto Serif KR",serif;color:#1f4d3a;margin:24px 0 0}
+.cov hr{width:60px;border:0;border-top:2px solid #c9a44c;margin:22px auto}
+.cov p{font-size:20px;color:#4a5a51;margin:0}.cov small{display:block;margin-top:44px;color:#8a978f;font-size:15px}
+.toc{list-style:none;padding:0;margin:26px 0}.toc li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;font-size:20px}
+.toc li>:nth-child(2){border-bottom:1px dotted #b9c2bc}.toc li.sub{font-size:15.5px;padding:3px 0 3px 24px;color:#4a5a51}
+.tbox{position:relative;overflow:hidden;background:#fff;border:1px solid #e4e1d6;border-radius:14px}
+.tstage{position:absolute;left:0;top:0;transform-origin:0 0}.tstage>svg{position:absolute;left:0;top:0;overflow:visible}
+.ph1{display:flex;gap:30px;align-items:center;margin:20px 0 30px}.ph1 h1{font:700 52px/1.1 "Noto Serif KR",serif;margin:12px 0 0}.ph1 .hj{font:600 22px "Noto Serif KR",serif;color:#6b7a71;margin-top:6px;letter-spacing:4px}
+.chip2{display:inline-block;background:#e3efe6;color:#1f4d3a;font-weight:700;font-size:15px;border-radius:8px;padding:3px 12px}
+.info{width:100%;border-collapse:collapse;font-size:18px}.info th{width:150px;text-align:left;color:#6b7a71;font-weight:500;padding:12px 0;border-bottom:1px solid #e6e2d6}.info td{padding:12px 0;border-bottom:1px solid #e6e2d6}
+.bk h3{font:700 22px "Noto Serif KR",serif;color:#1f4d3a;margin:34px 0 12px}
+.memo{font-size:18px;line-height:1.8}.memo .blank{color:#a3ada7}
+.tl{margin-top:26px;position:relative}.tl::before{content:"";position:absolute;left:85px;top:6px;bottom:20px;width:2px;background:#dcd6c4}
+.te{display:grid;grid-template-columns:80px 24px minmax(0,1fr);align-items:start;min-height:50px}.te b{font:700 20px "Noto Serif KR",serif;color:#1f4d3a}.te i{width:12px;height:12px;border-radius:50%;background:#c9a44c;margin-top:9px;position:relative}
+.te span{font-size:18px}.te small{display:block;color:#8a978f;font-size:13px}
+.bhero{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,light-dark(#e3f1e6,#16302a),light-dark(#f6f9f3,#121f1c));border-radius:18px;padding:16px 16px 16px 20px;margin-bottom:14px}
+.bhero b{font-size:20px}.bhero p{margin:4px 0 0;font-size:14px;color:var(--mut)}.bhero>div{flex:1}
+.bscroll{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 14px}
+.thumb{flex:none;scroll-snap-align:start;box-shadow:0 4px 16px #0002;border-radius:4px;overflow:hidden;position:relative;background:#fbf9f4}
+.thumb>div{transform-origin:0 0;position:absolute;left:0;top:0}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:40;max-width:90vw}
+</style>
+<div id="ovs"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const I={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',list:'<path d="M4 5v14M4 12h4M4 19h4M11 5h9M11 12h9M11 19h9"/>',more:'<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>',zin:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/>',zout:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/>',fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',loc:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>',tree:'<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5V18M8.5 18h.01M12 18h.01"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 18s-3-1.8-3-3.5a1.5 1.5 0 0 1 3-.5 1.5 1.5 0 0 1 3 .5c0 1.7-3 3.5-3 3.5z"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',up:'<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>',down:'<path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2 .8 3.5 2.8 3.5 5.7"/>',heart:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',idc:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2.3 3-2.3s2.5.8 3 2.3M14 10h4M14 14h3"/>',uadd:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M19 8v6M16 11h6"/>',swap:'<path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/>',book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>',cake:'<path d="M4 21h16v-8H4z"/><path d="M4 16.5c2 1.2 3 1.2 4 0s3-1.2 4 0 3 1.2 4 0 3-1.2 4 0M8 13v-3M12 13v-3M16 13v-3M8 7v.5M12 7v.5M16 7v.5"/>',flower:'<circle cx="12" cy="7.5" r="3"/><circle cx="16.5" cy="12" r="3"/><circle cx="12" cy="16.5" r="3"/><circle cx="7.5" cy="12" r="3"/><circle cx="12" cy="12" r="1.2"/>',ring:'<circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/><path d="M10 5h4l-2 3z"/>',hand:'<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11M12 10V4.5a1.5 1.5 0 0 1 3 0V11M15 10.5V6.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.8-2.4L3.5 15a1.5 1.5 0 0 1 2.3-2L9 15.5"/>',back:'<path d="M15 5l-7 7 7 7"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',path:'<circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.5 5H15a3.5 3.5 0 0 1 0 7H9a3.5 3.5 0 0 0 0 7h6.5"/>',hash:'<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',hist:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',memo:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/>'};
+const ic=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]||''}</svg>`;
+$('bSearch').innerHTML=ic('search');$('bList').innerHTML=ic('list');$('bMore').innerHTML=ic('more');
+document.querySelectorAll('[data-act=zin]').forEach(b=>b.innerHTML=ic('zin'));document.querySelectorAll('[data-act=zout]').forEach(b=>b.innerHTML=ic('zout'));
+document.querySelector('[data-act=fit]').innerHTML=ic('fit');document.querySelector('[data-act=me]').innerHTML=ic('loc');
+['tree','calc','cal','gear'].forEach((n,i)=>$('nav').children[i].firstElementChild.innerHTML=ic(n,22));
+
+const W=172,H=62,GX=26,SG=28,GY=96,PAD=70;
+const SEED=[
+ {id:'p1',name:'한원대',rel:'할아버지',gen:'m',spouseId:'p2'},{id:'p2',name:'김성남',rel:'할머니',gen:'f',spouseId:'p1'},
+ {id:'p3',name:'한용현',rel:'아버지',gen:'m',fatherId:'p1',motherId:'p2',spouseId:'p4'},{id:'p4',name:'김형심',rel:'어머니',gen:'f',spouseId:'p3'},
+ {id:'p5',name:'한상열',rel:'형',gen:'m',fatherId:'p3',motherId:'p4'},{id:'p6',name:'한성철',rel:'나',gen:'m',fatherId:'p3',motherId:'p4',spouseId:'p7',me:true},
+ {id:'p7',name:'김은경',rel:'아내',gen:'f',spouseId:'p6'},{id:'p8',name:'한지원',rel:'자녀',gen:'u',fatherId:'p6',motherId:'p7'}];
+let people=[],BY=new Map(),settings={title:''},db=null,local=false,zoom=1,sel=null,tab='tree',hl=null,pos={},G={},kinA=null,kinB=null,dayF='all',editCur=null,pending=null,ready=false,assets=null,editPhoto,downloads=null,alertOff=false;
+const setPeople=l=>{people=l;BY=new Map(l.map(p=>[p.id,p]))};
+const meP=()=>people.find(p=>p.me)||people[0];
+const nid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)};
+
+/* ---------- dates & lunar ---------- */
+const WD='일월화수목금토';
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const yOf=s=>{const m=/^(\d{4})/.exec(s||'');return m?+m[1]:null};
+const dOf=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const norm=s=>{s=(s||'').trim().replace(/[./\s]+/g,'-').replace(/-$/,'');if(!s)return '';const m=/^(\d{4})(?:-(\d{1,2})-(\d{1,2}))?$/.exec(s);return m?(m[2]?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:m[1]):null};
+const fmtD=d=>`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
+const fmtS=d=>`${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
+function ageAt(p,ref){const b=dOf(p.birth),y=yOf(p.birth);if(!y)return null;if(b){let a=ref.getFullYear()-b.getFullYear();if(ref.getMonth()<b.getMonth()||(ref.getMonth()===b.getMonth()&&ref.getDate()<b.getDate()))a--;return a}return ref.getFullYear()-y}
+function deathRef(p){return dOf(p.death)||(yOf(p.death)?new Date(yOf(p.death),6,1):null)}
+function lifeLine(p){const by=yOf(p.birth),dy=yOf(p.death);if(p.death){const a=by?ageAt(p,deathRef(p)):null;return `${by||'?'}–${dy||''}${a!=null?' · '+a+'세':''}`}return by?`${by}년생 · 만 ${ageAt(p,today())}세`:''}
+let LF=null;try{LF=new Intl.DateTimeFormat('en-US-u-ca-chinese',{month:'numeric',day:'numeric',timeZone:'Asia/Seoul'})}catch(e){}
+function lunar(d){if(!LF)return null;try{const ps=LF.formatToParts(new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),3)));const mo=ps.find(x=>x.type==='month')?.value||'',da=ps.find(x=>x.type==='day')?.value||'';return{m:parseInt(mo),d:parseInt(da),leap:/\D/.test(mo)}}catch(e){return null}}
+const LY={};
+function lunarTable(y){if(LY[y])return LY[y];const t={};for(let d=new Date(y,0,1);d.getFullYear()===y;d.setDate(d.getDate()+1)){const l=lunar(d);if(l&&!l.leap){const k=l.m+'-'+l.d;(t[k]=t[k]||[]).push(new Date(d))}}return LY[y]=t}
+function nextOcc(src,isL){const t0=today();
+  if(isL){const l=lunar(src);if(!l)return null;for(const y of[t0.getFullYear(),t0.getFullYear()+1]){const t=lunarTable(y),c=t[l.m+'-'+l.d]||t[l.m+'-'+(l.d-1)]||[];const d=c.find(x=>x>=t0);if(d)return d}return null}
+  for(const y of[t0.getFullYear(),t0.getFullYear()+1]){let d=new Date(y,src.getMonth(),src.getDate());if(d.getMonth()!==src.getMonth())d=new Date(y,src.getMonth()+1,0);if(d>=t0)return d}return null}
+
+/* ---------- kinship ---------- */
+const gd=id=>BY.get(id)?.gen||'u';
+const pick=(g,m,f,u)=>g==='m'?m:g==='f'?f:u;
+function nbrs(id){const p=BY.get(id),o=[];if(!p)return o;
+  if(BY.has(p.fatherId))o.push({k:'p',id:p.fatherId});if(BY.has(p.motherId))o.push({k:'p',id:p.motherId});
+  people.forEach(c=>{if(c.fatherId===id||c.motherId===id)o.push({k:'c',id:c.id})});
+  const sp=(p.spouseId&&BY.has(p.spouseId))?p.spouseId:people.find(x=>x.spouseId===id)?.id;if(sp)o.push({k:'s',id:sp});return o}
+function path(a,b){if(!a||!b)return null;if(a===b)return[];const prev={[a]:null},q=[a];
+  while(q.length){const id=q.shift();for(const n of nbrs(id)){if(n.id in prev)continue;prev[n.id]={from:id,k:n.k};
+    if(n.id===b){const out=[];let c=b;while(c!==a){const pr=prev[c];out.unshift({k:pr.k,id:c});c=pr.from}return out}q.push(n.id)}}return null}
+function collapse(st){const o=[];for(let i=0;i<st.length;i++){if(st[i].k==='p'&&st[i+1]?.k==='c'){o.push({k:'B',id:st[i+1].id});i++}else o.push({k:st[i].k.toUpperCase(),id:st[i].id})}return o}
+function older(x,y){const a=yOf(x?.birth),b=yOf(y?.birth);if(!a||!b||a===b)return null;return a<b}
+const word=(k,g)=>k==='P'?pick(g,'아버지','어머니','부모'):k==='C'?pick(g,'아들','딸','자녀'):k==='S'?pick(g,'남편','아내','배우자'):pick(g,'형제','자매','형제자매');
+function term(aId,st){
+  if(!st)return null;if(!st.length)return{t:'본인',g:0};
+  const ego=BY.get(aId),eg=ego?.gen||'m',c=collapse(st),key=c.map(x=>x.k).join(''),T=i=>BY.get(c[i].id),g=i=>gd(c[i].id);
+  const r=(t,gen=0)=>({t,g:gen});
+  switch(key){
+  case 'P':return r(pick(g(0),'아버지','어머니','부모'));
+  case 'PP':return r((g(0)==='f'?'외':'')+pick(g(1),'할아버지','할머니','조부모'));
+  case 'PPP':return r((g(0)==='f'?'외':'')+'증조'+pick(g(2),'할아버지','할머니','부모'));
+  case 'C':return r(pick(g(0),'아들','딸','자녀'));
+  case 'CC':return r(pick(g(1),'손자','손녀','손주'));
+  case 'CCC':return r(pick(g(2),'증손자','증손녀','증손주'));
+  case 'S':return r(pick(g(0),'남편','아내','배우자'));
+  case 'B':{const t=T(0),o=older(t,ego);if(o===null)return r(t.gen==='f'?(eg==='f'?'언니·여동생':'누나·여동생'):t.gen==='m'?(eg==='f'?'오빠·남동생':'형·남동생'):'형제자매',1);
+    if(o)return r(eg==='f'?pick(t.gen,'오빠','언니','손위 형제'):pick(t.gen,'형','누나','손위 형제'));return r(pick(t.gen,'남동생','여동생','동생'))}
+  case 'BC':return r(pick(g(1),'조카','조카딸','조카'));
+  case 'BCC':return r(pick(g(2),'종손자','종손녀','종손주'));
+  case 'BS':{const s=T(0),o=older(s,ego);if(s.gen==='m')return eg==='f'?r('올케'):r(o===null?'형수·제수':o?'형수':'제수',o===null?1:0);
+    return eg==='f'?r(o===null?'형부·제부':o?'형부':'제부',o===null?1:0):r(o===null?'매형·매제':o?'매형':'매제',o===null?1:0)}
+  case 'PB':{const t=T(1);if(g(0)==='f')return r(pick(t.gen,'외삼촌','이모','외가 친척'));if(t.gen==='f')return r('고모');const o=older(t,T(0));return r(o===null?'삼촌':o?'큰아버지':'작은아버지')}
+  case 'PBS':{const u=T(1);if(g(0)==='f')return r(u.gen==='m'?'외숙모':'이모부');if(u.gen==='f')return r('고모부');const o=older(u,T(0));return r(o===null?'숙모':o?'큰어머니':'작은어머니')}
+  case 'PBC':{const u=T(1),t=T(2),pre=g(0)==='f'?(u.gen==='f'?'이종사촌':'외사촌'):(u.gen==='f'?'고종사촌':'사촌'),o=older(t,ego);
+    return r(pre+(o===null?'':o?(eg==='f'?pick(t.gen,' 오빠',' 언니',''):pick(t.gen,' 형',' 누나','')):' 동생'))}
+  case 'PS':return r(pick(g(1),'새아버지','새어머니','계부모'));
+  case 'SP':return r(eg==='f'?pick(g(1),'시아버지','시어머니','시부모'):pick(g(1),'장인','장모','처부모'));
+  case 'SB':{const t=T(1),o=older(t,T(0));if(eg==='f')return t.gen==='f'?r('시누이'):r(o===null?'아주버님·시동생':o?'아주버님':'시동생',o===null?1:0);return t.gen==='m'?r('처남'):r(o===null?'처형·처제':o?'처형':'처제',o===null?1:0)}
+  case 'CS':return r(pick(g(0),'며느리','사위','자녀의 배우자'));
+  case 'CSP':return r('사돈');
+  case 'PPB':{const t=T(2);return r(g(0)==='f'?pick(t.gen,'외종조부','이모할머니','외가 친척'):pick(t.gen,'작은할아버지','고모할머니','친척'))}
+  }
+  return r(c.map(x=>word(x.k,gd(x.id))).join('의 '),2)}
+const chonOf=st=>st.filter(s=>s.k!=='s').length;
+function catOf(st){if(!st.length)return '본인';const hs=st.some(s=>s.k==='s');if(!hs)return st.every(s=>s.k==='p')||st.every(s=>s.k==='c')?'직계 혈족':'방계 혈족';if(st.length===1)return '배우자';return '인척'}
+function labelFor(p){const me=meP();if(!me)return p.rel||'';if(p.id===me.id)return '나 (기준)';const t=term(me.id,path(me.id,p.id));if(t&&!t.g)return t.t;return p.rel||t?.t||''}
+
+/* ---------- avatar ---------- */
+function av(p,s=40){if(p.photo&&(String(p.photo).startsWith(SB_URL+'/')||String(p.photo).startsWith('data:image/'))){const src=p.photo;return `<span class="avw" style="width:${s}px;height:${s}px"><span class="av${p.death?' dead':''}"><img src="${esc(src)}" alt="" loading="lazy"></span>${p.death?'<i class="gu">故</i>':''}</span>`}
+const g=p.gen||'u',ref=p.death?deathRef(p):today(),a=p.birth&&ref?ageAt(p,ref):null,elder=a!=null&&a>=62,kid=a!=null&&a<13;
+  const bg={m:'#dbe7ff',f:'#ffe1ea'}[g]||'#e6e8ee',body={m:'#4b7be5',f:'#e46a95'}[g]||'#8d97a8',hair=elder?'#cfd3da':'#3b2a22',fy=kid?21.5:20.5,fr=kid?9.2:8.5,ey=fy+.8;
+  let h=`<svg viewBox="0 0 40 40"><rect width="40" height="40" fill="${bg}"/>`;
+  if(g==='f')h+=`<path d="M10 22c0-8 4.5-12.5 10-12.5S30 14 30 22v${kid?5:10}c-2.5 1.2-5 1.2-7 0h-6c-2 1.2-4.5 1.2-7 0z" fill="${hair}"/>`;
+  h+=`<path d="M5 41c1-8 7-12.5 15-12.5S34 33 35 41z" fill="${body}"/><circle cx="20" cy="${fy}" r="${fr}" fill="#f6cfa9"/>`;
+  if(g==='f')h+=`<path d="M11.5 ${fy-.5}c.8-6 4.2-9 8.5-9s7.7 3 8.5 9c-3.5-1.5-6.5-3.6-8.6-5.8-1.8 2.6-4.6 4.6-8.4 5.8z" fill="${hair}"/>`;
+  else if(elder&&g==='m')h+=`<path d="M11.8 19.5c-.3-2.5.5-4.5 2-5.6M28.2 19.5c.3-2.5-.5-4.5-2-5.6" stroke="${hair}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+  else h+=`<path d="M11.5 ${fy-.5}c-.2-6.2 3.6-9.6 8.5-9.6s8.7 3.4 8.5 9.6c-1.6-2.6-4.6-4.3-8.5-4.3s-6.9 1.7-8.5 4.3z" fill="${hair}"/>`;
+  h+=`<circle cx="16.8" cy="${ey}" r="1.05" fill="#2b2320"/><circle cx="23.2" cy="${ey}" r="1.05" fill="#2b2320"/><path d="M17.6 ${ey+3}q2.4 1.8 4.8 0" stroke="#b5593f" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+  if(elder)h+=`<g stroke="#6b5b53" stroke-width=".9" fill="none"><circle cx="16.8" cy="${ey}" r="2.5"/><circle cx="23.2" cy="${ey}" r="2.5"/><path d="M19.3 ${ey}h1.4"/></g>`;
+  return `<span class="avw" style="width:${s}px;height:${s}px"><span class="av${p.death?' dead':''}">${h}</svg></span>${p.death?'<i class="gu">故</i>':''}</span>`}
+
+/* ---------- tree ---------- */
+function gens(){G={};const q=[],me=meP();const start=id=>{G[id]=0;q.push(id)};
+  const run=()=>{while(q.length){const id=q.shift(),p=BY.get(id),g=G[id];const v=(x,n)=>{if(x&&BY.has(x)&&G[x]===undefined){G[x]=n;q.push(x)}};
+    v(p.fatherId,g-1);v(p.motherId,g-1);v(p.spouseId,g);people.forEach(c=>{if(c.fatherId===id||c.motherId===id)v(c.id,g+1);if(c.spouseId===id)v(c.id,g)})}};
+  if(me){start(me.id);run()}people.forEach(p=>{if(G[p.id]===undefined){start(p.id);run()}})}
+function layout(){const placed=new Set(),has=id=>id&&BY.has(id);pos={};
+  const kidsOf=ids=>people.filter(c=>ids.includes(c.fatherId)||ids.includes(c.motherId)).sort((a,b)=>(yOf(a.birth)||9999)-(yOf(b.birth)||9999));
+  function build(p){placed.add(p.id);const mem=[p],s=has(p.spouseId)?BY.get(p.spouseId):null;
+    if(s&&!placed.has(s.id)){placed.add(s.id);const blood=has(p.fatherId)||has(p.motherId);if(!blood&&s.gen==='m'&&p.gen!=='m')mem.unshift(s);else mem.push(s)}
+    const ch=[];kidsOf(mem.map(m=>m.id)).forEach(c=>{if(!placed.has(c.id))ch.push(build(c))});
+    const mw=mem.length*W+(mem.length-1)*SG,cw=ch.reduce((a,c)=>a+c.w,0)+GX*Math.max(0,ch.length-1);return{mem,ch,w:Math.max(mw,cw),mw,cw}}
+  function place(n,x){const cx=x+n.w/2;let mx=cx-n.mw/2;n.mem.forEach(m=>{pos[m.id]={x:mx};mx+=W+SG});let kx=cx-n.cw/2;n.ch.forEach(c=>{place(c,kx);kx+=c.w+GX})}
+  const me=meP(),anc=new Set(),walk=id=>{const p=BY.get(id);if(!p||anc.has(id))return;anc.add(id);walk(p.fatherId);walk(p.motherId)};if(me)walk(me.fatherId);
+  const roots=people.filter(p=>!has(p.fatherId)&&!has(p.motherId)&&!(has(p.spouseId)&&(has(BY.get(p.spouseId).fatherId)||has(BY.get(p.spouseId).motherId))));
+  roots.sort((a,b)=>(anc.has(b.id)-anc.has(a.id))||((a.gen==='m'?0:1)-(b.gen==='m'?0:1)));
+  let x=PAD;const go=p=>{if(placed.has(p.id))return;const n=build(p);place(n,x);x+=n.w+GX*2};roots.forEach(go);people.forEach(go)}
+
+let dims={w:0,h:0};
+function renderTree(){
+  if(!people.length){$('wrap').innerHTML='<div class="empty">아직 아무도 없어요.<br>설정에서 첫 사람을 추가하세요.</div>';renderPeek();return}
+  if(!$('sizer')){$('wrap').innerHTML='<div id="sizer"><div id="stage"></div></div>'}
+  const st=$('stage'),t=treeMarkup(false);dims={w:t.w,h:t.h};st.style.width=t.w+'px';st.style.height=t.h+'px';st.innerHTML=t.html;applyZoom();renderPeek()}
+function treeMarkup(pr){const HL=pr?null:hl,SEL=pr?null:sel;
+  gens();layout();
+  const gmin=Math.min(...Object.values(G)),Y=id=>PAD+(G[id]-gmin)*(H+GY);
+  Object.keys(pos).forEach(id=>pos[id].y=Y(id));
+  let mx=0,my=0;Object.values(pos).forEach(q=>{mx=Math.max(mx,q.x+W);my=Math.max(my,q.y+H)});
+  const w=mx+PAD,h=my+PAD+40,LC=pr?'#b6c0d1':'var(--line)';
+  const me=meP();let band='';if(me&&pos[me.id])band=`<div class="band" style="top:${pos[me.id].y-16}px;height:${H+32}px;width:${w}px"></div>`;
+  let L='';
+  people.forEach(p=>{const s=BY.get(p.spouseId);if(!s||p.id>s.id||!pos[p.id]||!pos[s.id]||pos[p.id].y!==pos[s.id].y)return;const a=pos[p.id],b=pos[s.id],l=a.x<b.x?a:b,rr=a.x<b.x?b:a,yy=a.y+H/2;
+    L+=`<path d="M${l.x+W} ${yy}H${rr.x}" stroke="${LC}" stroke-width="2"/><circle cx="${(l.x+W+rr.x)/2}" cy="${yy}" r="4" fill="#ef4b5f"/>`});
+  people.forEach(c=>{const k=pos[c.id],f=pos[c.fatherId],m=pos[c.motherId];if(!k||(!f&&!m))return;let sx,sy;
+    if(f&&m&&BY.get(c.fatherId).spouseId===c.motherId&&f.y===m.y&&Math.abs(f.x-m.x)<=W+SG+1){sx=(Math.min(f.x,m.x)+W+Math.max(f.x,m.x))/2;sy=f.y+H/2}
+    else{const p=f||m;sx=p.x+W/2;sy=p.y+H}
+    L+=`<path d="M${sx} ${sy}V${k.y-GY/2}H${k.x+W/2}V${k.y}" stroke="${HL&&HL.has(c.id)&&(HL.has(c.fatherId)||HL.has(c.motherId))?'var(--pri)':LC}" stroke-width="2" fill="none"/>`});
+  const cards=people.filter(p=>pos[p.id]).map(p=>{const q=pos[p.id],lab=labelFor(p),ln=lifeLine(p);
+    return `<div class="c ${esc(p.gen||'u')}${p.me?' me':''}${SEL===p.id?' sel':''}${HL&&!HL.has(p.id)?' dim':''}" role="button" tabindex="0" data-id="${esc(p.id)}" style="left:${q.x}px;top:${q.y}px">${av(p,40)}<span class="ct">${lab?`<i class="chip">${esc(lab)}</i>`:''}<b>${esc(p.name)}${p.hanja?`<em>${esc(p.hanja)}</em>`:''}</b>${ln?`<small>${esc(ln)}</small>`:''}</span></div>`}).join('');
+  let qa='';if(SEL&&pos[SEL]){const q=pos[SEL],b=(k,x,y,i,l)=>`<button class="qa" data-qa="${k}" style="left:${x}px;top:${y}px" aria-label="${l}">${ic(i,18)}</button>`;
+    qa=b('parent',q.x+W/2-19,q.y-50,'up','부모 추가')+b('child',q.x+W/2-19,q.y+H+12,'down','자녀 추가')+b('sib',q.x-50,q.y+H/2-19,'users','형제자매 추가')+b('spouse',q.x+W+12,q.y+H/2-19,'heart','배우자 추가')}
+  return{w,h,html:band+`<svg width="${w}" height="${h}">${L}</svg>`+cards+qa}}
+function applyZoom(){const sz=$('sizer'),st=$('stage');if(!sz)return;st.style.transform=`scale(${zoom})`;sz.style.width=dims.w*zoom+'px';sz.style.height=dims.h*zoom+'px';
+  const wr=$('wrap');sz.style.marginLeft=Math.max(0,(wr.clientWidth-dims.w*zoom)/2)+'px'}
+function setZoom(z){zoom=Math.min(2.2,Math.max(.3,z));applyZoom()}
+function centerOn(id,smooth=true){const q=pos[id],wr=$('wrap');if(!q)return;const ml=parseFloat($('sizer').style.marginLeft)||0;
+  wr.scrollTo({left:ml+(q.x+W/2)*zoom-wr.clientWidth/2,top:(q.y+H/2)*zoom-(wr.clientHeight-(sel?120:0))/2,behavior:smooth?'smooth':'auto'})}
+function fit(){const wr=$('wrap');setZoom(Math.min(wr.clientWidth/dims.w,(wr.clientHeight-60)/dims.h,1.1));wr.scrollTo({left:0,top:0})}
+
+function renderPeek(){const pk=$('peek'),p=sel&&BY.get(sel);
+  if(!p){pk.innerHTML=`<div class="hint">${ic('hand',20)}인물을 탭한 뒤 + 버튼으로 가족을 추가하세요</div>`}
+  else{const lab=labelFor(p),ln=lifeLine(p);
+    pk.innerHTML=`<div class="pk"><div class="pkh"><button data-act="detail" aria-label="사진·상세 정보">${av(p,52)}</button><div class="nm"><b>${esc(p.name)}</b>${lab?`<i class="chip" style="background:${p.me?'var(--gc)':'var(--pri2)'};color:${p.me?'var(--gt)':'var(--mt)'}">${esc(lab)}</i>`:''}${ln?`<small>${esc(ln)}</small>`:''}</div><button class="ib" data-act="unsel" aria-label="닫기">${ic('x')}</button></div>
+    <div class="btns"><button class="bp" data-act="detail">${ic('idc',20)}상세 정보</button><button class="bs" data-act="addmenu">${ic('uadd',20)}가족 추가</button></div></div>`}
+  requestAnimationFrame(()=>$('zp').style.setProperty('--pk',pk.offsetHeight+'px'))}
+
+/* ---------- overlays ---------- */
+function openOv(html,cls='',onclose){const o=document.createElement('div');o.className='ov';o.innerHTML=html;$('ovs').appendChild(o);o._close=onclose;
+  o.addEventListener('click',e=>{if(e.target===o)closeOv(o)});return o}
+function closeOv(o){o=o||$('ovs').lastElementChild;if(!o)return;o._close&&o._close();o.remove()}
+function picker(title,cb,grouped){
+  const o=openOv(`<div class="full"><div class="bar"><button class="ib" data-close aria-label="뒤로">${ic('back')}</button><h3>${esc(title)}</h3></div><div class="body"><div><input class="inp" id="pq" placeholder="이름·호칭으로 찾기" autocomplete="off"><div id="pl"></div></div></div></div>`);
+  const draw=()=>{const q=$('pq').value.trim();const me=meP();
+    let list=people.filter(p=>!q||p.name.includes(q)||labelFor(p).includes(q)||(p.hanja||'').includes(q));
+    gens();const row=p=>`<button class="row" data-pid="${esc(p.id)}">${av(p,44)}<span class="nm"><b>${esc(p.name)}</b><span class="s">${esc([labelFor(p),lifeLine(p)].filter(Boolean).join(' · '))}</span></span></button>`;
+    if(!list.length){$('pl').innerHTML='<p class="note" style="padding:20px 4px">찾는 사람이 없어요.</p>';return}
+    if(grouped||!q){const gs=[...new Set(list.map(p=>G[p.id]))].sort((a,b)=>a-b);const nm=g=>g===0?'나의 세대':g<0?`${-g}대 위`:`${g}대 아래`;
+      $('pl').innerHTML=gs.map(g=>`<div class="grp">${nm(g)}</div>`+list.filter(p=>G[p.id]===g).map(row).join('')).join('')}
+    else $('pl').innerHTML=list.map(row).join('')};
+  draw();$('pq').addEventListener('input',draw);
+  o.addEventListener('click',e=>{if(e.target.closest('[data-close]'))return closeOv(o);const r=e.target.closest('[data-pid]');if(r){closeOv(o);cb(r.dataset.pid)}})}
+function sheet(html){return openOv(`<div class="sheet"><div class="grab"></div>${html}</div>`)}
+
+/* ---------- edit ---------- */
+function opts(val,excl,gen){return '<option value="">— 없음 —</option>'+people.filter(p=>p.id!==excl&&(!gen||p.gen===gen||p.gen==='u')).map(p=>`<option value="${esc(p.id)}"${p.id===val?' selected':''}>${esc(p.name)}${labelFor(p)?' ('+esc(labelFor(p))+')':''}</option>`).join('')}
+function openEdit(p,pend){editCur=p;pending=pend||null;editPhoto=p.photo;const isNew=!BY.has(p.id);
+  const o=openOv(`<div class="full"><div class="bar"><button class="ib" data-close aria-label="닫기">${ic('back')}</button><h3>${isNew?'새 가족':'상세 정보'}</h3><button class="bp" style="flex:none;padding:0 18px;min-height:42px" data-save>저장</button></div>
+  <form class="body" id="ef"><div>
+   ${pend?`<p class="note" style="background:var(--pri2);color:var(--mt);padding:10px 12px;border-radius:12px;margin:0 0 14px">${esc(pend.label)}</p>`:''}
+   <div class="ph"><span id="phPrev">${av(p,88)}</span><div><label class="bs phb" id="phLab"${!assets&&!local?' hidden':''}>${ic('user',20)}${p.photo?'사진 바꾸기':'사진 넣기'}<input type="file" accept="image/*" id="fPhoto" hidden></label><button type="button" class="lnk" id="phDel"${p.photo?'':' hidden'}>사진 빼기</button><p class="note" id="phMsg" style="margin:4px 0 0">${!assets&&!local?'사진은 편집 권한이 있어야 넣을 수 있어요':''}</p></div></div>
+   <div class="g2"><label class="f">이름<input id="fName" required value="${esc(p.name||'')}" autocomplete="off"></label>
+   <label class="f">한자 이름<input id="fHanja" value="${esc(p.hanja||'')}" placeholder="예: 韓成哲" autocomplete="off"></label>
+   <label class="f">성별<select id="fGen"><option value="m"${p.gen==='m'?' selected':''}>남</option><option value="f"${p.gen==='f'?' selected':''}>여</option><option value="u"${!p.gen||p.gen==='u'?' selected':''}>미정</option></select></label>
+   <label class="f">호칭 (직접 입력)<input id="fRel" value="${esc(p.rel||'')}" placeholder="자동 계산" autocomplete="off"></label></div>
+   <label class="f">생년월일<input id="fBirth" value="${esc(p.birth||'')}" placeholder="1958-03-12 또는 1958" inputmode="numeric" autocomplete="off"></label>
+   <label class="ck"><input type="checkbox" id="fBL"${p.birthLunar?' checked':''}> 생신을 음력으로 챙겨요</label>
+   <label class="f">작고일<input id="fDeath" value="${esc(p.death||'')}" placeholder="2018-10-05 (생존 시 비움)" inputmode="numeric" autocomplete="off"></label>
+   <label class="ck"><input type="checkbox" id="fDL"${p.deathLunar?' checked':''}> 기일을 음력으로 지내요</label>
+   <div class="g2"><label class="f">본관<input id="fBon" value="${esc(p.bon||'')}" placeholder="예: 김해 金海" autocomplete="off"></label>
+   <label class="f">결혼기념일<input id="fWed" value="${esc(p.wedding||'')}" placeholder="1990-05-20" inputmode="numeric" autocomplete="off"></label>
+   <label class="f">아버지<select id="fFa">${opts(p.fatherId,p.id,'m')}</select></label>
+   <label class="f">어머니<select id="fMo">${opts(p.motherId,p.id,'f')}</select></label></div>
+   <label class="f">배우자<select id="fSp">${opts(p.spouseId,p.id)}</select></label>
+   <label class="f">메모<textarea id="fNote" placeholder="묘소, 고향, 연락처, 기억할 이야기">${esc(p.note||'')}</textarea></label>
+   <label class="ck"><input type="checkbox" id="fMe"${p.me?' checked':''}> 이 사람을 기준(나)으로</label>
+   ${isNew?'':'<button type="button" class="bs wide" style="color:#d92d20;margin-top:10px" data-del>이 사람 삭제</button>'}
+  </div></form></div>`,'',()=>{editCur=null;pending=null});
+  o.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeOv(o);else if(e.target.closest('[data-save]'))doSave(o);else if(e.target.closest('[data-del]')){const b=e.target.closest('[data-del]');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='한 번 더 누르면 삭제돼요';return}const id=p.id;closeOv(o);sel=null;remove(id)}});
+  $('ef').addEventListener('submit',e=>{e.preventDefault();doSave(o)});
+  const prev=()=>{$('phPrev').innerHTML=av({...p,gen:$('fGen').value,photo:editPhoto},88);$('phDel').hidden=!editPhoto};
+  $('phDel').addEventListener('click',()=>{editPhoto=undefined;prev();$('phMsg').textContent='저장하면 사진이 빠져요'});
+  $('fPhoto').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const msg=$('phMsg');msg.textContent='사진 준비 중…';
+    try{const blob=await shrink(f,local?200:480);
+      if(local){editPhoto=await new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=j;fr.readAsDataURL(blob)})}
+      else{msg.textContent='올리는 중…';const a=await assets.upload(blob);editPhoto=a.id}
+      prev();msg.textContent='저장을 누르면 사진이 적용돼요'}
+    catch(er){msg.textContent=er&&er.message&&!/decode|load/i.test(er.message)?er.message:'이 사진을 열 수 없어요. JPG나 PNG로 다시 시도해 주세요'}})}
+async function shrink(file,size){let img;
+  try{img=await createImageBitmap(file)}catch(e){img=await new Promise((r,j)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('load'));i.src=u})}
+  const w=img.width,h=img.height,m=Math.min(w,h),c=document.createElement('canvas');c.width=c.height=Math.min(size,m);
+  c.getContext('2d').drawImage(img,(w-m)/2,(h-m)/2,m,m,0,0,c.width,c.height);
+  return await new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error('load')),'image/jpeg',.85))}
+function doSave(o){const cur=editCur;if(!cur)return;const name=$('fName').value.trim();if(!name){$('fName').focus();return toast('이름을 입력해 주세요')}
+  const B=norm($('fBirth').value),D=norm($('fDeath').value),Wd=norm($('fWed').value);if(B===null||D===null||Wd===null)return toast('날짜는 1958-03-12 또는 1958 형식으로 적어 주세요');
+  const by=new Map(people.map(p=>[p.id,{...p}]));
+  const n={id:cur.id,name,hanja:$('fHanja').value.trim(),gen:$('fGen').value,rel:$('fRel').value.trim(),birth:B,birthLunar:$('fBL').checked,death:D,deathLunar:$('fDL').checked,bon:$('fBon').value.trim(),wedding:Wd,
+    fatherId:$('fFa').value,motherId:$('fMo').value,spouseId:$('fSp').value,note:$('fNote').value.trim(),me:$('fMe').checked,photo:editPhoto||''};
+  Object.keys(n).forEach(k=>{if(n[k]===''||n[k]===false)delete n[k]});
+  const out=[n],touch=p=>{const i=out.findIndex(x=>x.id===p.id);if(i<0)out.push(p);else out[i]=p;by.set(p.id,p)};
+  const old=by.get(n.id);
+  if(old&&old.spouseId&&old.spouseId!==n.spouseId){const s=by.get(old.spouseId);if(s&&s.spouseId===n.id){delete s.spouseId;touch(s)}}
+  if(n.spouseId){const s=by.get(n.spouseId);if(s&&s.spouseId!==n.id){if(s.spouseId){const t=by.get(s.spouseId);if(t&&t.id!==n.id){delete t.spouseId;touch(t)}}s.spouseId=n.id;touch(s)}}
+  if(n.me)people.forEach(p=>{if(p.me&&p.id!==n.id){const c={...by.get(p.id)};delete c.me;touch(c)}});
+  if(pending&&pending.apply){const t={...by.get(pending.of)};pending.apply(t,n);touch(t)}
+  closeOv(o);sel=n.id;write(out);setTimeout(()=>centerOn(n.id),80)}
+function quickAdd(k,p){const id=nid(),sp=BY.get(p.spouseId);
+  if(k==='spouse'){if(sp)return toast(`${p.name}님은 이미 배우자가 있어요`);openEdit({id,gen:p.gen==='m'?'f':p.gen==='f'?'m':'u',spouseId:p.id},{label:`${p.name}님의 배우자로 추가돼요`})}
+  if(k==='child'){const isMo=p.gen==='f';openEdit({id,gen:'u',fatherId:isMo?sp?.id:p.id,motherId:isMo?p.id:sp?.id},{label:`${p.name}님${sp?' · '+sp.name+'님':''}의 자녀로 추가돼요`})}
+  if(k==='sib'){if(!p.fatherId&&!p.motherId)return toast('형제자매를 이으려면 먼저 부모를 추가해 주세요');openEdit({id,gen:'u',fatherId:p.fatherId,motherId:p.motherId},{label:`${p.name}님의 형제자매로 추가돼요`})}
+  if(k==='parent'){const slot=!p.fatherId?'fatherId':!p.motherId?'motherId':null;if(!slot)return toast('부모가 이미 두 분 모두 있어요');
+    const other=BY.get(slot==='fatherId'?p.motherId:p.fatherId);
+    openEdit({id,gen:slot==='fatherId'?'m':'f',spouseId:other&&!other.spouseId?other.id:undefined},{label:`${p.name}님의 ${slot==='fatherId'?'아버지':'어머니'}로 추가돼요`,of:p.id,apply:(t,n)=>{t[slot]=n.id}})}}
+
+/* ---------- data ---------- */
+function persistLocal(){try{localStorage.setItem('ftree2',JSON.stringify({people,settings}))}catch(e){}}
+async function write(list){const next=people.slice();list.forEach(o=>{const i=next.findIndex(p=>p.id===o.id);if(i<0)next.push(o);else next[i]=o});setPeople(next);renderAll();
+  if(!list.length)return;const{error}=await sb.rpc('ft_save',{code:CODE,items:JSON.parse(JSON.stringify(list))});if(error)return toast(error.message.includes('bad_code')?'초대코드가 바뀌었어요. 다시 들어와 주세요':'저장하지 못했어요. 인터넷 연결을 확인해 주세요');ping()}
+async function remove(id){const ch=[];people.forEach(p=>{if(p.id===id)return;const c={...p};let m=false;['fatherId','motherId','spouseId'].forEach(k=>{if(c[k]===id){delete c[k];m=true}});if(m)ch.push(c)});
+  setPeople(people.filter(p=>p.id!==id));const{error}=await sb.rpc('ft_delete',{code:CODE,pid:id});if(error)toast('삭제하지 못했어요');await write(ch);toast('삭제했어요')}
+async function saveSettings(){renderHeader();const{error}=await sb.rpc('ft_settings',{code:CODE,s:JSON.parse(JSON.stringify(settings))});if(error)toast('저장하지 못했어요');else ping()}
+
+/* ---------- kin view ---------- */
+function renderKin(){const el=$('kin');if(people.length<2){el.innerHTML='<h2>촌수·호칭</h2><p class="note">두 사람 이상 있어야 계산할 수 있어요.</p>';return}
+  const me=meP();let A=BY.get(kinA)||me,B=BY.get(kinB);if(!B||B.id===A.id)B=people.find(p=>p.id!==A.id&&p.motherId)||people.find(p=>p.id!==A.id);kinA=A.id;kinB=B.id;
+  const st=path(A.id,B.id),wb=(cls,k,p,act)=>`<button class="wb ${cls}" data-act="${act}">${av(p,46)}<span class="nm"><span class="k">${k}</span><b>${esc(p.name)}</b></span>${ic('down',18)}</button>`;
+  let h=`<h2>촌수·호칭 <button class="ib" data-act="kinhelp" aria-label="도움말">${ic('help')}</button></h2><div class="box"><div class="who"><div class="wsel">${wb('a',A.id===me?.id?'기준 (나)':'기준',A,'pickA')}${wb('b','상대',B,'pickB')}</div><button class="sw" data-act="swap" aria-label="바꾸기">${ic('swap',24)}</button></div></div>`;
+  if(!st){h+=`<div class="box"><b>두 사람이 이어져 있지 않아요.</b><p class="note">부모·배우자 관계를 이어 주면 계산할 수 있어요.</p></div>`}
+  else{let t=term(A.id,st);if(t.g&&A.id===me?.id&&B.rel)t={t:B.rel,g:0};let rv=term(B.id,path(B.id,A.id));if(rv&&rv.g&&B.id===me?.id&&A.rel)rv={t:A.rel};
+    const ch=chonOf(st),cat=catOf(st),hasS=st.some(s=>s.k==='s');
+    h+=`<div class="res"><div class="rh"><div class="ring">${hasS&&ch===0?'무촌':ch+'촌'}</div><div><small>${esc(A.name)} 님이 부르는 말</small><div class="big">${esc(t.t)}</div></div></div>
+     ${rv?`<div class="rev">${ic('swap',18)}<span>${esc(B.name)} 님은 ${esc(A.name)} 님을 <b>${esc(rv.t)}</b>(이)라고 불러요</span></div>`:''}<div class="cat">${cat}${hasS?'':' '+ch+'촌'}</div></div>`;
+    const nodes=[{id:A.id,step:null}].concat(st.map(s=>({id:s.id,step:s})));
+    h+=`<div class="box chain"><h3>${ic('path',18)} 어떻게 이어져 있나요?</h3>`+nodes.map((n,i)=>{const p=BY.get(n.id);const lab=i===0?'기준':(term(A.id,path(A.id,p.id))?.t||'');
+      return `<div class="ch">${av(p,44)}<span>${n.step?`<span class="st">↳ ${word(n.step.k.toUpperCase(),p.gen)}</span>`:''}<b>${esc(p.name)}</b><span class="pill ${i===0||i===nodes.length-1?'blue':''}">${esc(lab)}</span></span></div>`}).join('')+`</div>
+     <button class="bp wide" data-act="showpath">${ic('path',20)}가계도에서 경로 보기</button>`}
+  if(me){const rows=people.filter(p=>p.id!==me.id).map(p=>{const s=path(me.id,p.id);return{p,s,c:s?catOf(s):'연결 없음',n:s?chonOf(s):99}});
+    const grp=[['직계 혈족','직계 (부모·조부모·자녀)'],['방계 혈족','방계 (형제·삼촌·사촌)'],['배우자','배우자'],['인척','인척 (배우자 쪽·형제의 배우자)'],['연결 없음','연결 없음']];
+    h+=`<div class="grp" style="font-size:17px;color:var(--ink);margin-top:24px">${esc(me.name)} 님 기준 친족</div><div class="box" style="padding:6px 8px">`+grp.map(([k,t])=>{const rs=rows.filter(r=>r.c===k).sort((a,b)=>a.n-b.n);if(!rs.length)return '';
+      return `<div class="grp">${t}</div>`+rs.map(r=>`<button class="row" data-kb="${esc(r.p.id)}">${av(r.p,44)}<span class="nm"><b>${esc(labelFor(r.p))}</b><span class="s">${esc(r.p.name)}</span></span>${r.s?`<span class="chon">${r.c==='배우자'?'무촌':r.n+'촌'}</span>`:''}</button>`).join('')}).join('')+'</div>'}
+  el.innerHTML=h}
+
+/* ---------- days view ---------- */
+function events(){const t0=today(),out=[];
+  people.forEach(p=>{const b=dOf(p.birth);if(b&&!p.death){const d=nextOcc(b,p.birthLunar);if(d)out.push({type:'birth',p,d,l:p.birthLunar?lunar(b):null,n:d.getFullYear()-b.getFullYear()})}
+    const dd=dOf(p.death);if(dd){const d=nextOcc(dd,p.deathLunar);if(d)out.push({type:'death',p,d,l:p.deathLunar?lunar(dd):null,n:d.getFullYear()-dd.getFullYear(),src:dd})}
+    const w=dOf(p.wedding),s=BY.get(p.spouseId);if(w&&!(s&&s.wedding&&s.id<p.id)){const d=nextOcc(w,false);if(d)out.push({type:'wed',p,s,d,n:d.getFullYear()-w.getFullYear(),src:w})}});
+  out.forEach(e=>e.dd=Math.round((e.d-t0)/864e5));return out.sort((a,b)=>a.dd-b.dd)}
+const evTitle=e=>e.type==='birth'?`${e.p.name} 님 생신`:e.type==='death'?`${e.p.name} 님 기일`:`${e.p.name}${e.s?' · '+e.s.name:''} 님 결혼기념일`;
+const evN=e=>e.type==='birth'?`만 ${e.n}세`:e.type==='death'?`${e.n}주기`:`${e.n}주년`;
+const ddT=n=>n===0?'D-DAY':'D-'+n;
+function renderDay(){const el=$('day'),all=events(),cnt=t=>t==='all'?all.length:all.filter(e=>e.type===t).length;
+  const list=dayF==='all'?all:all.filter(e=>e.type===dayF),ico={birth:'cake',death:'flower',wed:'ring'};
+  const card=(e,i)=>`<button class="ev" data-ev="${i}"><span class="ico ${e.type}">${ic(ico[e.type],24)}</span><span class="nm"><b>${esc(evTitle(e))}</b><span class="s">${fmtS(e.d)}${e.l?`<em>음 ${e.l.m}.${e.l.d}</em>`:' '}${evN(e)}</span><span class="s2" style="display:block">${esc(labelFor(e.p))}${e.p.note?' · '+esc(e.p.note):''}</span></span><span class="dd ${e.dd===0?'today':e.dd<=7?'hot':''}">${ddT(e.dd)}</span></button>`;
+  const soon=list.filter(e=>e.dd<=30),later=list.filter(e=>e.dd>30);
+  el.innerHTML=`<h2>기일·생신 <span style="display:flex;gap:4px"><button class="lnk" data-act="jibangpick">${ic('book',20)}지방</button>${all.length?`<button class="lnk" data-act="icsAll">${ic('cal',20)}모두 캘린더에</button>`:''}</span></h2>
+   <div class="chips">${[['all','전체'],['death','기일·제사'],['birth','생신'],['wed','기념일']].map(([k,t])=>`<button class="${dayF===k?'on':''}" data-df="${k}">${t} ${cnt(k)}</button>`).join('')}</div>
+   ${!list.length?`<div class="box" style="text-align:center;padding:30px 16px"><b>아직 일정이 없어요</b><p class="note">가족의 상세 정보에 생년월일·작고일·결혼기념일을 날짜까지 적으면 여기에 자동으로 나타나요. 음력도 돼요.</p></div>`:''}
+   ${soon.length?'<div class="grp">30일 이내</div>'+soon.map(e=>card(e,all.indexOf(e))).join(''):''}
+   ${later.length?'<div class="grp">앞으로 1년</div>'+later.map(e=>card(e,all.indexOf(e))).join(''):''}`;
+  el._ev=all}
+function evSheet(e){const p=e.p,ico={birth:'cake',death:'flower',wed:'ring'}[e.type];const rows=[];
+  rows.push(['hash','횟수',evN(e)]);
+  if(e.type==='death'){const ip=new Date(e.d);ip.setDate(ip.getDate()-1);rows.push(['moon','입제일',fmtD(ip)+' 저녁']);rows.push(['hist','작고일',fmtD(e.src).replace(/ \(.\)$/,'')])}
+  if(e.type==='birth')rows.push(['cake','생년월일',p.birth+(p.birthLunar?' (음력으로 챙김)':'')]);
+  if(e.type==='wed')rows.push(['ring','결혼일',p.wedding]);
+  rows.push(['user','대상',p.name+(e.s?' · '+e.s.name:'')]);if(p.note)rows.push(['memo','메모',p.note]);
+  const o=sheet(`<div class="sh-h"><span class="ico" style="width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--pri2);color:var(--pri)">${ic(ico,24)}</span><div><b>${esc(evTitle(e))}</b><span class="note">${{birth:'생신',death:'기일·제사',wed:'기념일'}[e.type]} · ${esc(settings.title||'우리 가족')}</span></div></div>
+   <div class="dbox"><div style="flex:1"><b>${fmtD(e.d)}</b><span>${e.l?`음력 ${e.l.m}.${e.l.d} 기준 (양력 날짜는 해마다 바뀌어요)`:'양력 기준'}</span></div><span class="dd ${e.dd<=7?'hot':''}">${ddT(e.dd)}</span></div>
+   ${rows.map(r=>`<div class="dl">${ic(r[0],20)}<span>${r[1]}</span><b style="font-weight:500">${esc(r[2])}</b></div>`).join('')}
+   <p class="note">인물 정보에서 자동으로 만든 일정이에요. 날짜를 바꾸려면 해당 인물의 상세 정보를 수정하세요.</p>
+   <div class="btns"><button class="bp" data-ics>${ic('cal',20)}캘린더에 추가</button>${e.type==='death'?`<button class="bs" data-jb="${esc(p.id)}">${ic('book',20)}지방 쓰기</button>`:e.type==='birth'?`<button class="bs" data-msg>${ic('heart',20)}축하 메시지</button>`:`<button class="bs" data-msg>${ic('heart',20)}축하 메시지</button>`}</div>
+   <button class="bs wide" style="margin-top:10px" data-ed="${esc(p.id)}">${ic('idc',20)}상세 정보 열기</button>
+   <p class="note" style="margin-top:10px">캘린더 파일에는 ‘${alarmLabel()}’ 알림이 들어가요. ${e.l?'음력 일정이라 앞으로 10년 치 날짜를 각각 넣어요. ':''}알림 시점은 설정에서 바꿀 수 있어요.</p>`);
+  o.addEventListener('click',ev=>{const j=ev.target.closest('[data-jb]'),d=ev.target.closest('[data-ed]');if(j){closeOv(o);jibangView(j.dataset.jb)}if(d){closeOv(o);openEdit({...BY.get(d.dataset.ed)})}
+    if(ev.target.closest('[data-ics]'))saveIcs([e],`${e.p.name}-${{birth:'birthday',death:'memorial',wed:'anniversary'}[e.type]}`);
+    if(ev.target.closest('[data-msg]'))msgSheet(e)})}
+const ALARMS=[['0','당일 아침 9시'],['1','하루 전 아침 9시'],['3','3일 전 아침 9시'],['7','일주일 전 아침 9시']];
+const alarmLabel=()=>(ALARMS.find(a=>a[0]===String(settings.alarm??'1'))||ALARMS[1])[1];
+const icsEsc=t=>String(t).replace(/\\/g,'\\\\').replace(/[,;]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+const ymd=d=>`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+function occs(e,n=10){if(!e.l)return[e.d];const t0=today(),out=[];for(let y=t0.getFullYear();y<=t0.getFullYear()+n&&out.length<n;y++){const t=lunarTable(y),c=t[e.l.m+'-'+e.l.d]||t[e.l.m+'-'+(e.l.d-1)]||[];c.forEach(d=>{if(d>=t0&&out.length<n)out.push(d)})}return out}
+function vevents(e){const days=+(settings.alarm??1),trig=days===0?'PT9H':`-P${days>1?(days-1)+'D':''}T15H`,title=evTitle(e).replace(' 님 ',' ');
+  const desc=[labelFor(e.p),e.type==='death'?'기일 (입제는 전날 저녁)':'',e.l?`음력 ${e.l.m}월 ${e.l.d}일`:'',settings.title||''].filter(Boolean).join(' · ');
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  return occs(e).map((d,i)=>{const n=new Date(d);n.setDate(n.getDate()+1);
+    return ['BEGIN:VEVENT',`UID:${e.type}-${e.p.id}-${e.l?ymd(d):'y'}@family-tree`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${ymd(d)}`,`DTEND;VALUE=DATE:${ymd(n)}`,`SUMMARY:${icsEsc(title)}`,`DESCRIPTION:${icsEsc(desc)}`,
+      ...(e.l?[]:['RRULE:FREQ=YEARLY']),'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc(title)}`,`TRIGGER:${trig}`,'END:VALARM','END:VEVENT'].join('\r\n')})}
+async function saveIcs(list,name){const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//family-tree//KO','CALSCALE:GREGORIAN','X-WR-CALNAME:'+icsEsc(settings.title||'가족 기념일'),...list.flatMap(vevents),'END:VCALENDAR'].join('\r\n')+'\r\n';
+  if(!downloads)return toast('이 화면에서는 파일을 받을 수 없어요');
+  try{await downloads.save({filename:(name||'family-events')+'.ics',data:new Blob([body],{type:'text/calendar'})});toast('받은 파일을 열면 캘린더에 추가돼요')}catch(er){toast('파일을 받지 못했어요')}}
+function msgSheet(e){const p=e.p,me=meP();let txt;
+  if(e.type==='birth'){const lab=labelFor(p);txt=`${lab&&lab!=='나 (기준)'?lab:p.name+'님'}, 생신 진심으로 축하드려요! ${e.n?e.n+'번째 생신, ':''}늘 건강하시고 웃는 날만 가득하시길 바랄게요. 사랑합니다. - ${me?.name||''}`}
+  else txt=`${p.name}${e.s?'·'+e.s.name:''}님, 결혼 ${e.n}주년을 축하드려요! 지금처럼 늘 행복하시고 건강하세요. - ${me?.name||''}`;
+  const o=sheet(`<div class="sh-h"><b>축하 메시지</b></div><textarea class="inp" id="mTxt" style="min-height:140px">${esc(txt)}</textarea><p class="note">고쳐서 복사한 뒤 문자나 카카오톡에 붙여 보내세요.</p><button class="bp wide" data-cp>${ic('copy',20)}복사하기</button>`);
+  o.addEventListener('click',ev=>{if(ev.target.closest('[data-cp]'))navigator.clipboard?.writeText($('mTxt').value).then(()=>toast('복사했어요'),()=>toast('복사하지 못했어요'))})}
+function renderAlert(){const el=$('alert'),e=events().find(x=>x.dd<=7);const badge=events().filter(x=>x.dd<=7).length;
+  const nb=$('nav').children[2];nb.querySelector('.nb')?.remove();if(badge)nb.insertAdjacentHTML('beforeend',`<i class="nb">${badge}</i>`);
+  if(!e||alertOff){el.innerHTML='';return}const when=e.dd===0?'오늘':e.dd===1?'내일':`${e.dd}일 뒤`;
+  el.innerHTML=`<div class="alert"><span class="ai">${ic({birth:'cake',death:'flower',wed:'ring'}[e.type],20)}</span><button class="nm" data-act="tab" data-tab="day"><b>${when} · ${esc(evTitle(e))}</b><span class="note">${fmtS(e.d)}${e.type==='death'?' · 입제는 전날 저녁':''}${badge>1?` 외 ${badge-1}건`:''}</span></button><button class="ib" data-act="alertOff" aria-label="닫기">${ic('x',18)}</button></div>`}
+function jibang(p){const me=meP();const st=path(me?.id,p.id);if(!st||!st.length)return null;const c=collapse(st),key=c.map(x=>x.k).join(''),g0=gd(c[0].id);
+  const hz=(p.hanja||'').trim()[0]||'○',bon=((p.bon||'').match(/[\u4e00-\u9fff]+/)||[])[0]||'○○',bonK=((p.bon||'').match(/[가-힣]+/)||[])[0]||'○○',sk=p.name[0];
+  const fem=(pre,k)=>({h:`${pre}孺人${bon}${hz}氏神位`,k:`${k} 유인 ${bonK} ${sk}씨 신위`,miss:hz==='○'||bon==='○○'}),mal=(pre,k)=>({h:`${pre}學生府君神位`,k:`${k} 학생 부군 신위`});
+  if(key==='P')return p.gen==='f'?fem('顯妣','현비'):mal('顯考','현고');
+  if(key==='PP'&&g0==='m')return p.gen==='f'?fem('顯祖妣','현조비'):mal('顯祖考','현조고');
+  if(key==='PPP'&&g0==='m'&&gd(c[1].id)==='m')return p.gen==='f'?fem('顯曾祖妣','현증조비'):mal('顯曾祖考','현증조고');
+  if(key==='S')return p.gen==='f'?{h:`亡室孺人${bon}${hz}氏神位`,k:`망실 유인 ${bonK} ${sk}씨 신위`,miss:hz==='○'||bon==='○○'}:mal('顯辟','현벽');
+  return null}
+function jibangView(id){const p=BY.get(id),j=jibang(p);
+  const o=sheet(`<div class="sh-h"><div><b>${esc(p.name)} 님 지방</b><span class="note">${esc(labelFor(p))} · 제사 때 신위 대신 모시는 종이</span></div></div>
+   ${j?`<div class="paper"><div>${esc(j.h)}</div></div><p style="text-align:center;margin:0 0 6px;font-weight:700">${esc(j.k)}</p>
+   ${j.miss?'<p class="note" style="text-align:center">○ 자리는 상세 정보에 본관(예: 김해 金海)과 한자 이름을 적으면 채워져요.</p>':''}
+   <p class="note">흰 한지에 붓이나 펜으로 위에서 아래로 써요. 관직이 있었다면 ‘學生’ 대신 관직명을 쓰고, 여성은 남편 관직에 맞춰 ‘孺人’을 바꿔 써요.</p>
+   <button class="bs wide" data-cp>${ic('copy',20)}지방 문구 복사</button>`:`<p class="note">지방은 기준 인물(나)의 부모·조부모·증조부모와 배우자만 만들 수 있어요. 기준 인물은 설정에서 바꿀 수 있어요.</p>`}`);
+  o.addEventListener('click',e=>{if(e.target.closest('[data-cp]'))navigator.clipboard?.writeText(j.h+'\n'+j.k).then(()=>toast('복사했어요'),()=>toast('복사하지 못했어요'))})}
+
+/* ---------- settings ---------- */
+function renderSet(){const me=meP();
+  $('set').innerHTML=`<h2>설정</h2>
+  <div class="box"><label class="f">가계도 이름<input id="sTitle" value="${esc(settings.title||'')}" placeholder="예: 청주 한씨 가족" autocomplete="off"></label><button class="bp wide" data-act="saveTitle">이름 저장</button></div>
+  <div class="box"><label class="f">기준 인물 (나)<select id="sMe">${people.map(p=>`<option value="${esc(p.id)}"${p.id===me?.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label><p class="note" style="margin-top:-4px">호칭·촌수·지방이 이 사람을 기준으로 계산돼요.</p></div>
+  <div class="box"><div class="bhero" style="margin:0 0 12px">${treeArt(64)}<div><b>가족 책 만들기</b><p>사진·약력·연표를 한 권의 PDF로</p></div></div><button class="bp wide" data-act="book">${ic('book',20)}가족 책 열기</button></div>
+  <div class="box"><b>기념일 알림</b><label class="f" style="margin-top:8px">캘린더 알림 시점<select id="sAlarm">${ALARMS.map(([v,t])=>`<option value="${v}"${String(settings.alarm??'1')===v?' selected':''}>${t}</option>`).join('')}</select></label><p class="note" style="margin-top:-4px">기일·생신 일정을 캘린더 파일로 받으면 이 시점에 휴대폰 알림이 와요. 7일 안의 일정은 가계도 화면 위에도 띄워 드려요.</p></div>
+  <div class="box"><b>가족 추가</b><p class="note">가계도에서 인물을 탭하고 위·아래·왼쪽·오른쪽 버튼으로 부모·자녀·형제자매·배우자를 바로 추가할 수 있어요.</p><button class="bs wide" data-act="newp">${ic('uadd',20)}연결 없이 새 사람 추가</button></div>
+  ${installBox()}
+  <div class="box"><b>가족 초대</b><p class="note">가족에게 아래 링크와 초대코드를 보내면 함께 보고 고칠 수 있어요. 누가 고치든 다른 가족 화면에도 바로 반영돼요.</p>
+   <div class="dbox" style="margin:8px 0"><div style="flex:1"><span>초대코드</span><b style="letter-spacing:2px">${esc(CODE)}</b></div></div>
+   <div class="btns"><button class="bp" data-act="invite">${ic('copy',20)}초대 문구 복사</button><button class="bs" data-act="chcode">코드 바꾸기</button></div>
+   <button class="bs wide" style="margin-top:10px" data-act="leave">이 기기에서 나가기</button></div>
+  <div class="box"><b>백업</b><p class="note">가족 정보는 서버에 저장돼 다른 기기에서도 보여요. 만일을 위해 데이터를 복사해 메모장 등에 보관할 수 있어요.</p>
+   <div class="btns"><button class="bs" data-act="backup">${ic('copy',20)}데이터 복사</button><button class="bs" data-act="restore">복원하기</button></div></div>
+  <p class="note" style="text-align:center">${people.length}명 · 음력은 기기의 음력 달력으로 계산해요</p>`}
+
+/* ---------- family book ---------- */
+let bookOpt={title:'',sub:'우리 가족의 이야기',tree:true,ppl:true,tl:true};
+const PW=794,PH=1123;
+function treeArt(sz=300){let r=7;const rnd=()=>(r=(r*9301+49297)%233280)/233280;let c='';
+  [[150,125,82],[92,140,50],[208,140,50],[118,88,46],[182,88,46],[150,58,40],[78,105,36],[222,105,36],[110,172,40],[190,172,40],[150,165,50]].forEach(([x,y,R],i)=>c+=`<circle cx="${x}" cy="${y}" r="${R}" fill="${['#5e9e6c','#79b07f','#9ccc95'][i%3]}"/>`);
+  for(let i=0;i<36;i++){const a=rnd()*6.283,d=Math.sqrt(rnd())*92;c+=`<circle cx="${(150+Math.cos(a)*d*1.15).toFixed(1)}" cy="${(122+Math.sin(a)*d*.8).toFixed(1)}" r="${(6+rnd()*6).toFixed(1)}" fill="${['#b8deb0','#6aa676','#4f8d5e'][i%3]}"/>`}
+  for(let i=0;i<14;i++){const a=rnd()*6.283,d=Math.sqrt(rnd())*84;c+=`<circle cx="${(150+Math.cos(a)*d*1.15).toFixed(1)}" cy="${(122+Math.sin(a)*d*.78).toFixed(1)}" r="5" fill="${i%2?'#e8735a':'#f2b84b'}"/>`}
+  return `<svg viewBox="0 0 300 310" width="${sz}" height="${Math.round(sz*310/300)}"><ellipse cx="150" cy="300" rx="86" ry="8" fill="#cfe3c8"/><path d="M136 302c7-32 9-62 5-97l-31-31 10-4 26 22 2-42h16l2 42 26-22 10 4-31 31c-4 35-2 65 5 97z" fill="#7a4b2a"/>${c}</svg>`}
+function bookPages(){const title=bookOpt.title||settings.title||'우리 가족',out=[],pg=(inner,n,cls='')=>`<div class="bk ${cls}">${inner}${n?`<div class="pn">${n}</div>`:''}</div>`;gens();
+  const ord=people.slice().sort((a,b)=>(G[a.id]-G[b.id])||((yOf(a.birth)||9999)-(yOf(b.birth)||9999)));
+  const tl=[];people.forEach(p=>{const s=BY.get(p.spouseId);if(yOf(p.birth))tl.push({y:yOf(p.birth),d:p.birth,t:`${p.name} 태어남`});
+    if(yOf(p.wedding)&&!(s&&yOf(s.wedding)&&s.id<p.id))tl.push({y:yOf(p.wedding),d:p.wedding,t:`${p.name}${s?' · '+s.name:''} 결혼`});if(yOf(p.death))tl.push({y:yOf(p.death),d:p.death,t:`${p.name} 별세`})});
+  tl.sort((a,b)=>a.d.localeCompare(b.d));const TLP=17,tlN=bookOpt.tl&&tl.length?Math.ceil(tl.length/TLP):0;
+  let n=3;const at={};if(bookOpt.tree)at.tree=n++;if(bookOpt.ppl&&ord.length){at.ppl=n;n+=ord.length}if(tlN)at.tl=n;
+  out.push(pg(`<div class="cov"><div>${treeArt(330)}<h1>${esc(title)}</h1><hr><p>${esc(bookOpt.sub)}</p><small>${today().getFullYear()} · ${people.length}명의 가족</small></div></div>`,0,'cover'));
+  const li=(t,p,sub)=>`<li${sub?' class="sub"':''}>${sub?`<span>${t}</span>`:`<b>${t}</b>`}<span></span>${sub?`<span>${p}</span>`:`<b>${p}</b>`}</li>`;
+  let toc='';if(at.tree)toc+=li('가계도',at.tree);
+  if(at.ppl){toc+=li('인물',at.ppl);ord.slice(0,26).forEach((x,i)=>toc+=li(esc(x.name)+(labelFor(x)?' · '+esc(labelFor(x)):''),at.ppl+i,1));if(ord.length>26)toc+=li(`외 ${ord.length-26}명`,'',1)}
+  if(at.tl)toc+=li('가족 연표',at.tl);
+  out.push(pg(`<h2>목차</h2><ol class="toc">${toc||'<li><span>담을 내용을 골라 주세요</span></li>'}</ol>`,2));
+  if(at.tree){const t=treeMarkup(true),aw=PW-112,ah=PH-260,sc=Math.min(aw/t.w,ah/t.h,1);
+    out.push(pg(`<h2>가계도</h2><p class="lead">${esc(title)} · ${people.length}명 · ${new Set(Object.values(G)).size}세대</p><div class="tbox" style="height:${ah}px"><div class="tstage" style="width:${t.w}px;height:${t.h}px;transform:scale(${sc});left:${(aw-t.w*sc)/2}px;top:${(ah-t.h*sc)/2}px">${t.html}</div></div>`,at.tree))}
+  if(at.ppl)ord.forEach((p,i)=>{const kids=people.filter(c=>c.fatherId===p.id||c.motherId===p.id),s=BY.get(p.spouseId);
+    const rows=[['생년월일',p.birth?p.birth.replace(/-/g,'. ')+(p.birthLunar?' (생신은 음력)':''):''],['작고일',p.death?p.death.replace(/-/g,'. ')+(p.deathLunar?' (기일은 음력)':''):''],['본관',p.bon||''],['부모',[BY.get(p.fatherId),BY.get(p.motherId)].filter(Boolean).map(x=>x.name).join(' · ')],['배우자',s?.name||''],['자녀',kids.map(x=>x.name).join(', ')],['결혼일',p.wedding?p.wedding.replace(/-/g,'. '):'']].filter(r=>r[1]);
+    out.push(pg(`<div class="ph1">${av(p,170)}<div><span class="chip2">${esc(labelFor(p)||'가족')}</span><h1>${esc(p.name)}</h1>${p.hanja?`<div class="hj">${esc(p.hanja)}</div>`:''}<p class="lead">${esc(lifeLine(p))}</p></div></div>
+      ${rows.length?`<table class="info">${rows.map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('')}</table>`:''}
+      <h3>약력·이야기</h3><div class="memo">${p.note?esc(p.note).replace(/\n/g,'<br>'):'<span class="blank">상세 정보의 메모에 이 분의 이야기를 적으면 여기에 실려요.</span>'}</div>`,at.ppl+i))});
+  for(let k=0;k<tlN;k++)out.push(pg(`<h2>가족 연표${k?' (계속)':''}</h2><div class="tl">${tl.slice(k*TLP,(k+1)*TLP).map(e=>`<div class="te"><b>${e.y}</b><i></i><span>${esc(e.t)}${e.d.length>4?`<small>${esc(e.d.replace(/-/g,'. '))}</small>`:''}</span></div>`).join('')}</div>`,at.tl+k));
+  return out}
+const loadLib=src=>new Promise((r,j)=>{if(document.querySelector(`script[src="${src}"]`))return r();const sc=document.createElement('script');sc.src=src;sc.onload=r;sc.onerror=()=>j(new Error('lib'));document.head.appendChild(sc)});
+function openBook(){if(!bookOpt.title)bookOpt.title=settings.title||'우리 가족';
+  const o=openOv(`<div class="full"><div class="bar"><button class="ib" data-close aria-label="뒤로">${ic('back')}</button><h3>가족 책</h3><button class="bp" style="flex:none;padding:0 16px;min-height:42px" data-pdf>PDF 받기</button></div><div class="body"><div>
+   <div class="bhero"><div><b>우리 가족을 한 권에</b><p>표지, 가계도, 사람마다 한 페이지씩, 가족 연표까지 A4 PDF로 만들어요. 인쇄하거나 가족에게 보낼 수 있어요.</p></div>${treeArt(84)}</div>
+   <div class="bscroll" id="bPrev"></div><p class="note" id="bInfo" style="margin-top:0"></p>
+   <label class="f">표지 제목<input id="bT" value="${esc(bookOpt.title)}" autocomplete="off"></label>
+   <label class="f">부제<input id="bS" value="${esc(bookOpt.sub)}" autocomplete="off"></label>
+   <label class="ck"><input type="checkbox" id="bTree"${bookOpt.tree?' checked':''}> 가계도 쪽</label>
+   <label class="ck"><input type="checkbox" id="bPpl"${bookOpt.ppl?' checked':''}> 인물 쪽 (사람마다 한 쪽)</label>
+   <label class="ck"><input type="checkbox" id="bTl"${bookOpt.tl?' checked':''}> 가족 연표</label>
+   <p class="note">사진, 한자 이름, 메모(약력)를 상세 정보에 채울수록 책이 풍성해져요.</p><p class="note" id="bProg" style="font-weight:700;color:var(--pri)"></p></div></div></div>`,'',()=>renderTree());
+  const S=.3,draw=()=>{const ps=bookPages();$('bPrev').innerHTML=ps.map(h=>`<div class="thumb" style="width:${PW*S}px;height:${PH*S}px"><div style="transform:scale(${S})">${h}</div></div>`).join('');$('bInfo').textContent=`모두 ${ps.length}쪽 · 옆으로 넘겨 미리 보세요`};
+  draw();let t;o.addEventListener('input',e=>{bookOpt={...bookOpt,title:$('bT').value,sub:$('bS').value,tree:$('bTree').checked,ppl:$('bPpl').checked,tl:$('bTl').checked};clearTimeout(t);t=setTimeout(draw,250)});
+  o.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeOv(o);if(e.target.closest('[data-pdf]'))makePdf(o)})}
+async function makePdf(o){const btn=o.querySelector('[data-pdf]'),prog=$('bProg');if(btn.disabled)return;if(!downloads)return toast('이 화면에서는 파일을 받을 수 없어요');btn.disabled=true;btn.style.opacity=.6;let box;
+  try{prog.textContent='PDF 도구를 불러오는 중…';await loadLib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');await loadLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    try{await document.fonts.ready}catch(e){}
+    const ps=bookPages();box=document.createElement('div');box.style.cssText='position:fixed;left:-12000px;top:0;width:794px;z-index:-1';document.body.appendChild(box);
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
+    for(let i=0;i<ps.length;i++){prog.textContent=`${i+1} / ${ps.length}쪽 만드는 중…`;box.innerHTML=ps[i];const cv=await window.html2canvas(box.firstElementChild,{scale:1.6,useCORS:true,backgroundColor:'#fbf9f4',logging:false});if(i)pdf.addPage();pdf.addImage(cv.toDataURL('image/jpeg',.88),'JPEG',0,0,210,297)}
+    prog.textContent='저장하는 중…';const nm=(bookOpt.title||'family').replace(/[^\w가-힣 ._-]/g,'').trim()||'family';
+    await downloads.save({filename:`${nm} 책.pdf`,data:pdf.output('blob')});prog.textContent=`${ps.length}쪽 PDF를 만들었어요.`}
+  catch(e){prog.textContent=e&&e.message==='lib'?'PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.':'PDF를 만들지 못했어요. 다시 시도해 주세요.'}
+  finally{box&&box.remove();btn.disabled=false;btn.style.opacity='';renderTree()}}
+
+/* ---------- shell ---------- */
+function renderHeader(){gens();const gs=new Set(Object.values(G));$('hTitle').textContent=settings.title||'우리 가족 가계도';$('hSub').textContent=ready?`${settings.title?settings.title+' · ':''}${people.length}명 · ${gs.size}세대${local?' · 이 기기에만 저장':''}`:'불러오는 중…';document.title=settings.title||'우리 가족 가계도'}
+function renderAll(){renderHeader();renderTree();renderAlert();if(tab==='kin')renderKin();if(tab==='day')renderDay();if(tab==='set')renderSet()}
+function setTab(t){tab=t;[['tree','vTree'],['kin','vKin'],['day','vDay'],['set','vSet']].forEach(([k,v])=>$(v).hidden=k!==t);[...$('nav').children].forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  if(t!=='tree')hl=null;renderAll();if(t==='tree')applyZoom()}
+
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.c');if(c&&$('stage').contains(c)){const id=c.dataset.id;hl=null;sel=sel===id?null:id;renderTree();if(sel)centerOn(sel);return}
+  const q=e.target.closest('[data-qa]');if(q&&sel)return quickAdd(q.dataset.qa,BY.get(sel));
+  const df=e.target.closest('[data-df]');if(df){dayF=df.dataset.df;return renderDay()}
+  const ev=e.target.closest('[data-ev]');if(ev)return evSheet($('day')._ev[+ev.dataset.ev]);
+  const kb=e.target.closest('[data-kb]');if(kb){kinB=kb.dataset.kb;kinA=meP().id;renderKin();$('vKin').scrollTo({top:0,behavior:'smooth'});return}
+  const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
+  if(act==='tab')return setTab(a.dataset.tab);
+  if(act==='zin')return setZoom(zoom*1.2);if(act==='zout')return setZoom(zoom/1.2);if(act==='fit')return fit();
+  if(act==='me'){const m=meP();if(m){setTab('tree');centerOn(m.id)}return}
+  if(act==='book')return openBook();
+  if(act==='install'){if(instEvt){instEvt.prompt();instEvt.userChoice.finally(()=>{instEvt=null;renderSet()})}return}
+  if(act==='invite'){const t=`${settings.title||'우리 가족'} 가계도에 초대해요!\n링크: ${location.origin+location.pathname}\n초대코드: ${CODE}`;navigator.clipboard?.writeText(t).then(()=>toast('복사했어요. 카톡이나 문자로 보내세요'),()=>toast('복사하지 못했어요'));return}
+  if(act==='leave'){try{localStorage.removeItem('ft_code')}catch(e){}location.reload();return}
+  if(act==='chcode'){const o=sheet(`<div class="sh-h"><b>초대코드 바꾸기</b></div><p class="note">바꾸면 기존 코드로 들어와 있던 가족도 새 코드를 다시 입력해야 해요. 6자 이상으로 정해 주세요.</p><input class="inp" id="ncode" placeholder="새 초대코드" autocomplete="off"><button class="bp wide" style="margin-top:12px" data-nc>바꾸기</button>`);
+    o.addEventListener('click',async ev=>{if(!ev.target.closest('[data-nc]'))return;const n=$('ncode').value.trim();if(n.replace(/\s/g,'').length<6)return toast('6자 이상으로 정해 주세요');const{error}=await sb.rpc('ft_change_code',{code:CODE,new_code:n});if(error)return toast('바꾸지 못했어요');CODE=n;try{localStorage.setItem('ft_code',n)}catch(e){}closeOv(o);renderSet();toast('초대코드를 바꿨어요')});return}
+  if(act==='alertOff'){alertOff=true;return renderAlert()}
+  if(act==='icsAll'){const ev=events();return saveIcs(dayF==='all'?ev:ev.filter(x=>x.type===dayF),'family-events')}
+  if(act==='unsel'){sel=null;return renderTree()}
+  if(act==='detail'&&sel)return openEdit({...BY.get(sel)});
+  if(act==='addmenu'&&sel){const p=BY.get(sel),o=sheet(`<div class="sh-h"><div><b>${esc(p.name)} 님의 가족 추가</b></div></div>${[['parent','up','부모'],['sib','users','형제자매'],['spouse','heart','배우자'],['child','down','자녀']].map(([k,i,t])=>`<button class="mi" data-k="${k}"><i>${ic(i,20)}</i>${t} 추가</button>`).join('')}`);
+    o.addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(b){closeOv(o);quickAdd(b.dataset.k,p)}});return}
+  if(act==='search'||act==='list')return picker(act==='search'?'인물 찾기':'세대별 목록',id=>{setTab('tree');sel=id;hl=null;renderTree();centerOn(id)},act==='list');
+  if(act==='pickA')return picker('기준 인물 선택',id=>{kinA=id;if(kinB===id)kinB=null;renderKin()});
+  if(act==='pickB')return picker('상대 선택',id=>{kinB=id;renderKin()});
+  if(act==='swap'){[kinA,kinB]=[kinB,kinA];return renderKin()}
+  if(act==='kinhelp')return sheet('<div class="sh-h"><b>촌수 계산법</b></div><p class="note">부모와 자식 사이를 1촌으로 세고, 형제는 부모를 거쳐 2촌이에요. 부부는 촌수가 없는 무촌이에요. 배우자 쪽 가족은 인척으로 묶어요. 나이를 알아야 형·동생, 큰아버지·작은아버지처럼 정확한 호칭이 나와요.</p>');
+  if(act==='showpath'){const st=path(kinA,kinB);if(!st)return;hl=new Set([kinA,...st.map(s=>s.id)]);sel=null;tab='tree';setTab('tree');hl=new Set([kinA,...st.map(s=>s.id)]);renderTree();setTimeout(()=>centerOn(kinB),60);return}
+  if(act==='jibangpick')return picker('지방 쓸 분 선택',id=>jibangView(id));
+  if(act==='saveTitle'){settings={...settings,title:$('sTitle').value.trim()};saveSettings();return toast('저장했어요')}
+  if(act==='newp')return openEdit({id:nid(),gen:'u'});
+  if(act==='backup'){navigator.clipboard?.writeText(JSON.stringify({people,settings},null,1)).then(()=>toast('복사했어요. 메모장에 붙여 보관하세요'),()=>toast('복사하지 못했어요'));return}
+  if(act==='restore'){const o=sheet(`<div class="sh-h"><b>데이터 복원</b></div><p class="note">‘데이터 복사’로 보관한 내용을 붙여 넣으세요. 같은 사람은 덮어쓰고 새 사람은 추가돼요.</p><textarea class="inp" id="rTxt" style="min-height:160px"></textarea><button class="bp wide" style="margin-top:12px" data-r>복원</button>`);
+    o.addEventListener('click',ev=>{if(!ev.target.closest('[data-r]'))return;try{const d=JSON.parse($('rTxt').value);const list=(d.people||d).filter(x=>x&&x.id&&x.name);if(!list.length)throw 0;closeOv(o);write(list);if(d.settings){settings=d.settings;saveSettings()}toast(`${list.length}명을 복원했어요`)}catch(er){toast('형식이 맞지 않아요')}});return}
+});
+document.addEventListener('change',e=>{if(e.target.id==='sAlarm'){settings={...settings,alarm:e.target.value};saveSettings();return toast('알림 시점을 바꿨어요')}
+if(e.target.id==='sMe'){const id=e.target.value,out=[];people.forEach(p=>{if(p.me&&p.id!==id){const c={...p};delete c.me;out.push(c)}if(p.id===id&&!p.me)out.push({...p,me:true})});kinA=id;write(out);toast('기준 인물을 바꿨어요')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ovs').lastElementChild&&!$('joinOv'))closeOv();if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('c')){e.preventDefault();e.target.click()}});
+
+/* pinch & wheel zoom */
+{const wr=$('wrap');let pz=null;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ const zoomAt=(nz,cx,cy)=>{const r=wr.getBoundingClientRect(),ml=parseFloat($('sizer')?.style.marginLeft)||0,px=(wr.scrollLeft+cx-r.left-ml)/zoom,py=(wr.scrollTop+cy-r.top)/zoom;setZoom(nz);const ml2=parseFloat($('sizer')?.style.marginLeft)||0;wr.scrollLeft=px*zoom+ml2-(cx-r.left);wr.scrollTop=py*zoom-(cy-r.top)};
+ wr.addEventListener('touchstart',e=>{if(e.touches.length===2)pz={d:dist(e.touches),z:zoom}},{passive:true});
+ wr.addEventListener('touchmove',e=>{if(pz&&e.touches.length===2){e.preventDefault();const t=e.touches;zoomAt(pz.z*dist(t)/pz.d,(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2)}},{passive:false});
+ wr.addEventListener('touchend',e=>{if(e.touches.length<2)pz=null});
+ wr.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoomAt(zoom*(e.deltaY<0?1.1:1/1.1),e.clientX,e.clientY)}},{passive:false});}
+const ro=new ResizeObserver(()=>applyZoom());ro.observe($('wrap'));
+
+/* boot */
+let first=true;
+function firstView(){if(!first)return;first=false;const wr=$('wrap');if(wr.clientWidth<700)setZoom(.82);const m=meP();setTimeout(()=>m&&centerOn(m.id,false),60)}
+function goLocal(){if(ready&&!local)return;local=true;ready=true;let d=null;try{d=JSON.parse(localStorage.getItem('ftree2')||'null')}catch(e){}
+  setPeople(d?.people||SEED.map(p=>({...p})));settings=d?.settings||settings;renderAll();firstView()}
+renderPeek();
+const SB_URL='https://eombxxajyvwhrkluaejl.supabase.co',SB_KEY='sb_publishable_ETzmar1kBZxkYXXS-zS_ww_Ra8h2JUE';
+let sb=null,CODE='',TREE='',chan=null;
+try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}})}catch(e){}
+downloads={save:async({filename,data})=>{const u=URL.createObjectURL(data),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}};
+assets={upload:async blob=>{const path=`${TREE}/${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}.jpg`;const{error}=await sb.storage.from('family-photos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});if(error)throw new Error('사진을 올리지 못했어요');return{id:sb.storage.from('family-photos').getPublicUrl(path).data.publicUrl}}};
+let instEvt=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(tab==='set')renderSet();let seen=false;try{seen=localStorage.getItem('ft_inst_seen')}catch(x){}if(!seen&&!standalone())setTimeout(()=>{if(instEvt)toast('설정에서 가계도를 앱으로 설치할 수 있어요');try{localStorage.setItem('ft_inst_seen','1')}catch(x){}},4000)});
+addEventListener('appinstalled',()=>{instEvt=null;toast('앱으로 설치했어요. 홈 화면에서 열어 보세요');if(tab==='set')renderSet()});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+function installBox(){if(standalone())return `<div class="box"><b>앱으로 설치됨</b><p class="note">홈 화면의 ‘가계도’ 아이콘으로 열고 있어요.</p></div>`;
+  if(instEvt)return `<div class="box"><b>앱으로 설치</b><p class="note">홈 화면에 아이콘이 생기고, 주소창 없이 앱처럼 열려요.</p><button class="bp wide" data-act="install">${ic('down',20)}홈 화면에 설치</button></div>`;
+  if(isIOS)return `<div class="box"><b>앱으로 설치 (아이폰)</b><p class="note">사파리 아래쪽 <b>공유 버튼(네모에 위 화살표)</b>을 누르고 <b>‘홈 화면에 추가’</b>를 고르세요. 홈 화면의 ‘가계도’ 아이콘으로 앱처럼 열려요.</p></div>`;
+  return `<div class="box"><b>앱으로 설치</b><p class="note">크롬 메뉴(⋮)에서 <b>‘앱 설치’</b> 또는 <b>‘홈 화면에 추가’</b>를 누르세요. 삼성 인터넷은 메뉴 → ‘현재 페이지 추가’ → ‘홈 화면’이에요.</p></div>`}
+function ping(){try{chan&&chan.send({type:'broadcast',event:'changed',payload:{}})}catch(e){}}
+async function refresh(){const{data,error}=await sb.rpc('ft_open',{code:CODE});if(error){if(error.message.includes('bad_code')){try{localStorage.removeItem('ft_code')}catch(e){}showJoin('초대코드가 바뀌었어요. 새 코드를 입력해 주세요.')}else if(!ready)$('hSub').textContent='연결하지 못했어요. 새로고침해 주세요';return false}
+  TREE=data.tree;ready=true;setPeople(data.people||[]);settings=data.settings||{};if(sel&&!BY.has(sel))sel=null;
+  if(!$('ovs').lastElementChild||!editCur)renderAll();else renderHeader();firstView();return true}
+function listen(){if(chan||!TREE)return;chan=sb.channel('tree-'+TREE,{config:{broadcast:{self:false}}}).on('broadcast',{event:'changed'},()=>refresh()).subscribe()}
+function showJoin(msg){const old=$('joinOv');if(old)old.remove();const o=openOv(`<div class="full" id="joinOv" style="align-items:center;justify-content:center;padding:24px;background:var(--bg)"><form id="jf" style="width:min(380px,100%);text-align:center">
+  <div style="display:flex;justify-content:center">${treeArt(150)}</div><h2 style="font-size:26px;margin:10px 0 4px">우리 가족 가계도</h2><p class="note" style="margin:0 0 20px">가족에게 받은 초대코드를 입력하세요</p>
+  <input class="inp" id="jCode" placeholder="예: HAN-ABC123" autocomplete="off" autocapitalize="characters" style="text-align:center;font-size:20px;letter-spacing:2px">
+  <p class="note" id="jMsg" style="color:#d92d20;min-height:22px;margin:8px 0">${esc(msg||'')}</p><button class="bp wide" type="submit">들어가기</button></form></div>`);
+  o.removeEventListener&&0;o.onclick=null;
+  $('jf').addEventListener('submit',async e=>{e.preventDefault();const c=$('jCode').value.trim();if(!c)return;$('jMsg').textContent='확인 중…';CODE=c;
+    const{data,error}=await sb.rpc('ft_open',{code:c});if(error){$('jMsg').textContent=error.message.includes('bad_code')?'초대코드가 맞지 않아요':'연결하지 못했어요. 인터넷을 확인해 주세요';return}
+    try{localStorage.setItem('ft_code',c)}catch(e){}o.remove();await refresh();listen()})}
+(async()=>{if(!sb){$('hSub').textContent='연결 도구를 불러오지 못했어요. 새로고침해 주세요';return}
+  try{CODE=localStorage.getItem('ft_code')||''}catch(e){}
+  if(!CODE){$('hSub').textContent='초대코드를 입력해 주세요';return showJoin()}
+  if(await refresh())listen()})();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CODE&&ready)refresh()});
+setInterval(()=>{if(CODE&&ready&&document.visibilityState==='visible'&&!editCur)refresh()},60000);
+}
+</script>
+</body>
+</html>
