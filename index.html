@@ -50,7 +50,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 main{flex:1;position:relative;overflow:hidden}
 .view{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch}
 #wrap{position:absolute;inset:0;overflow:auto;background-color:var(--bg);background-image:radial-gradient(light-dark(#d5dbe6,#1f2b55) 1px,transparent 1.2px);background-size:22px 22px;touch-action:pan-x pan-y}
-#sizer{position:relative}
+#sizer{position:relative;margin-top:52px}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0}
 #stage>svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .band{position:absolute;left:0;background:var(--band);border-block:1px solid light-dark(#dbe5fb,#1d2c5e)}
@@ -103,7 +103,7 @@ main{flex:1;position:relative;overflow:hidden}
       <button class="ib" data-act="fit" aria-label="전체 보기"></button>
       <button class="ib" data-act="me" aria-label="나에게로"></button>
     </div>
-    <div id="alert"></div><div id="peek"></div>
+    <div class="sbar" id="sbar"></div><div id="alert"></div><div id="peek"></div>
   </section>
 
 <style>
@@ -211,7 +211,16 @@ nav.bot .on i{background:var(--pri2)}
 .paper div{writing-mode:vertical-rl;font:700 30px/1.3 "Noto Serif KR",serif;letter-spacing:6px}
 nav.bot i.nb{width:auto;border-radius:9px;place-items:center;position:absolute;top:4px;right:calc(50% - 24px);min-width:18px;height:18px;border-radius:9px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;font-style:normal}
 nav.bot button{position:relative}
-.alert{position:absolute;left:12px;right:12px;top:10px;z-index:3;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--bd);border-left:4px solid var(--pri);border-radius:14px;padding:8px 6px 8px 12px;box-shadow:0 6px 20px #0f1a3620;max-width:520px;margin:auto}
+.rg{position:absolute;border-radius:18px;border:1.5px dashed}
+.rg-fa{background:rgba(59,130,246,.08);border-color:rgba(59,130,246,.45)}.rg-mo{background:rgba(236,72,153,.08);border-color:rgba(236,72,153,.45)}
+.rg-in{background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.45)}.rg-us{background:rgba(242,176,30,.08);border-color:rgba(242,176,30,.5)}.rg-etc{background:rgba(120,130,150,.06);border-color:rgba(120,130,150,.35)}
+.rl{position:absolute;font-size:12px;font-weight:700;padding:2px 9px;border-radius:8px;color:#fff;white-space:nowrap}
+.rl-fa{background:#3b82f6}.rl-mo{background:#ec4899}.rl-in{background:#10b981}.rl-us{background:#d69e2e}.rl-etc{background:#7a8496}
+.sbar{position:absolute;top:8px;left:8px;right:8px;z-index:2;display:flex;gap:6px;overflow-x:auto;padding:2px}
+.sbar button{flex:none;min-height:38px;padding:0 13px;border-radius:19px;border:1px solid var(--bd);background:var(--panel);font-size:14px;box-shadow:0 2px 8px #0f1a3612;display:flex;align-items:center;gap:6px}
+.sbar button.on{background:var(--ink);color:var(--bg);border-color:transparent;font-weight:700}
+.sbar i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.alert{position:absolute;left:12px;right:12px;top:56px;z-index:3;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--bd);border-left:4px solid var(--pri);border-radius:14px;padding:8px 6px 8px 12px;box-shadow:0 6px 20px #0f1a3620;max-width:520px;margin:auto}
 .alert .nm{flex:1;font-size:14.5px;line-height:1.35;text-align:start}.alert .nm b{display:block}
 .alert .ai{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--pri2);color:var(--pri);flex:none}
 .bk{width:794px;height:1123px;background:#fbf9f4;color:#1d2420;padding:64px 56px;position:relative;overflow:hidden;font:16px/1.6 "Noto Sans KR",sans-serif;text-align:start;--card:#fff;--bd:#e2e7ef;--line:#b6c0d1;--mut:#6b7486;--ink:#141a26;--band:#eef3fb;--mc:#e6efff;--mt:#2563eb;--fc:#ffe4ef;--ft:#d6336c;--gc:#fff2d3;--gt:#b7791f;--gold:#f2b01e;--pri:#2563eb}
@@ -265,7 +274,7 @@ const SEED=[
 let people=[],BY=new Map(),settings={title:''},db=null,local=false,zoom=1,sel=null,tab='tree',hl=null,pos={},G={},kinA=null,kinB=null,dayF='all',editCur=null,pending=null,ready=false,assets=null,editPhoto,downloads=null,alertOff=false;
 const setPeople=l=>{people=l;BY=new Map(l.map(p=>[p.id,p]))};
 const meP=()=>people.find(p=>p.me)||people[0];
-const nid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const nid=()=>TREE+':p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)};
 
 /* ---------- dates & lunar ---------- */
@@ -369,14 +378,26 @@ let dims={w:0,h:0};
 function renderTree(){
   if(!people.length){$('wrap').innerHTML='<div class="empty">아직 아무도 없어요.<br>설정에서 첫 사람을 추가하세요.</div>';renderPeek();return}
   if(!$('sizer')){$('wrap').innerHTML='<div id="sizer"><div id="stage"></div></div>'}
-  const st=$('stage'),t=treeMarkup(false);dims={w:t.w,h:t.h};st.style.width=t.w+'px';st.style.height=t.h+'px';st.innerHTML=t.html;applyZoom();renderPeek()}
-function treeMarkup(pr){const HL=pr?null:hl,SEL=pr?null:sel;
+  const st=$('stage'),t=treeMarkup(false);dims={w:t.w,h:t.h};st.style.width=t.w+'px';st.style.height=t.h+'px';st.innerHTML=t.html;applyZoom();renderPeek();renderSbar()}
+const SIDES={us:['우리 가족','#d69e2e'],fa:['친가','#3b82f6'],mo:['외가','#ec4899'],in:['처가','#10b981'],etc:['기타','#7a8496']};
+let sideF='all',showRg=true;try{showRg=localStorage.getItem('ft_rg')!=='0'}catch(e){}
+let SIDE={};
+function sides(){SIDE={};const me=meP();if(!me)return SIDE;SIDES.in[0]=me.gen==='f'?'시가':'처가';
+  people.forEach(p=>{if(p.id===me.id)return SIDE[p.id]='us';const st=path(me.id,p.id);if(!st)return SIDE[p.id]='etc';const k=st[0].k;
+    SIDE[p.id]=k==='s'?(st.length===1?'us':'in'):k==='c'?'us':k==='p'?(st[1]?.k==='c'?'us':gd(st[0].id)==='f'?'mo':'fa'):'etc'});return SIDE}
+function regions(){if(!showRg)return '';const rows={};Object.keys(pos).forEach(id=>{const q=pos[id];(rows[q.y]=rows[q.y]||[]).push(id)});const runs=[];
+  Object.values(rows).forEach(ids=>{ids.sort((a,b)=>pos[a].x-pos[b].x);let cur=null;ids.forEach(id=>{const sd=SIDE[id]||'etc';if(cur&&cur.sd===sd&&pos[id].x-cur.x1<=W*2)cur.x1=pos[id].x+W;else{cur={sd,x0:pos[id].x,x1:pos[id].x+W,y:pos[id].y};runs.push(cur)}})});
+  const lab={};runs.slice().sort((a,b)=>a.y-b.y||a.x0-b.x0).forEach(r=>{if(!lab[r.sd])lab[r.sd]=r});
+  return runs.map(r=>`<div class="rg rg-${r.sd}" style="left:${r.x0-12}px;top:${r.y-28}px;width:${r.x1-r.x0+24}px;height:${H+40}px"></div>`+(lab[r.sd]===r?`<span class="rl rl-${r.sd}" style="left:${r.x0}px;top:${r.y-24}px">${esc(SIDES[r.sd][0])}</span>`:'')).join('')}
+function renderSbar(){const el=$('sbar');if(!el)return;if(!people.length){el.innerHTML='';return}const cnt={};Object.values(SIDE).forEach(v=>cnt[v]=(cnt[v]||0)+1);
+  el.innerHTML=`<button class="${sideF==='all'?'on':''}" data-sf="all">전체 ${people.length}</button>`+['us','fa','mo','in','etc'].filter(k=>cnt[k]).map(k=>`<button class="${sideF===k?'on':''}" data-sf="${k}"><i style="background:${SIDES[k][1]}"></i>${SIDES[k][0]} ${cnt[k]}</button>`).join('')+`<button data-act="rgToggle">${showRg?'영역 숨기기':'영역 보기'}</button>`}
+function treeMarkup(pr){const HL=pr?null:hl,SEL=pr?null:sel,SF=pr?'all':sideF;
   gens();layout();
   const gmin=Math.min(...Object.values(G)),Y=id=>PAD+(G[id]-gmin)*(H+GY);
   Object.keys(pos).forEach(id=>pos[id].y=Y(id));
   let mx=0,my=0;Object.values(pos).forEach(q=>{mx=Math.max(mx,q.x+W);my=Math.max(my,q.y+H)});
   const w=mx+PAD,h=my+PAD+40,LC=pr?'#b6c0d1':'var(--line)';
-  const me=meP();let band='';if(me&&pos[me.id])band=`<div class="band" style="top:${pos[me.id].y-16}px;height:${H+32}px;width:${w}px"></div>`;
+  const me=meP();let band='';if(me&&pos[me.id])band=`<div class="band" style="top:${pos[me.id].y-16}px;height:${H+32}px;width:${w}px"></div>`;sides();band+=regions();
   let L='';
   people.forEach(p=>{const s=BY.get(p.spouseId);if(!s||p.id>s.id||!pos[p.id]||!pos[s.id]||pos[p.id].y!==pos[s.id].y)return;const a=pos[p.id],b=pos[s.id],l=a.x<b.x?a:b,rr=a.x<b.x?b:a,yy=a.y+H/2;
     L+=`<path d="M${l.x+W} ${yy}H${rr.x}" stroke="${LC}" stroke-width="2"/><circle cx="${(l.x+W+rr.x)/2}" cy="${yy}" r="4" fill="#ef4b5f"/>`});
@@ -385,16 +406,16 @@ function treeMarkup(pr){const HL=pr?null:hl,SEL=pr?null:sel;
     else{const p=f||m;sx=p.x+W/2;sy=p.y+H}
     L+=`<path d="M${sx} ${sy}V${k.y-GY/2}H${k.x+W/2}V${k.y}" stroke="${HL&&HL.has(c.id)&&(HL.has(c.fatherId)||HL.has(c.motherId))?'var(--pri)':LC}" stroke-width="2" fill="none"/>`});
   const cards=people.filter(p=>pos[p.id]).map(p=>{const q=pos[p.id],lab=labelFor(p),ln=lifeLine(p);
-    return `<div class="c ${esc(p.gen||'u')}${p.me?' me':''}${SEL===p.id?' sel':''}${HL&&!HL.has(p.id)?' dim':''}" role="button" tabindex="0" data-id="${esc(p.id)}" style="left:${q.x}px;top:${q.y}px">${av(p,40)}<span class="ct">${lab?`<i class="chip">${esc(lab)}</i>`:''}<b>${esc(p.name)}${p.hanja?`<em>${esc(p.hanja)}</em>`:''}</b>${ln?`<small>${esc(ln)}</small>`:''}</span></div>`}).join('');
+    return `<div class="c ${esc(p.gen||'u')}${p.me?' me':''}${SEL===p.id?' sel':''}${(HL&&!HL.has(p.id))||(SF!=='all'&&SIDE[p.id]!==SF)?' dim':''}" role="button" tabindex="0" data-id="${esc(p.id)}" style="left:${q.x}px;top:${q.y}px">${av(p,40)}<span class="ct">${lab?`<i class="chip">${esc(lab)}</i>`:''}<b>${esc(p.name)}${p.hanja?`<em>${esc(p.hanja)}</em>`:''}</b>${ln?`<small>${esc(ln)}</small>`:''}</span></div>`}).join('');
   let qa='';if(SEL&&pos[SEL]){const q=pos[SEL],b=(k,x,y,i,l)=>`<button class="qa" data-qa="${k}" style="left:${x}px;top:${y}px" aria-label="${l}">${ic(i,18)}</button>`;
     qa=b('parent',q.x+W/2-19,q.y-50,'up','부모 추가')+b('child',q.x+W/2-19,q.y+H+12,'down','자녀 추가')+b('sib',q.x-50,q.y+H/2-19,'users','형제자매 추가')+b('spouse',q.x+W+12,q.y+H/2-19,'heart','배우자 추가')}
   return{w,h,html:band+`<svg width="${w}" height="${h}">${L}</svg>`+cards+qa}}
 function applyZoom(){const sz=$('sizer'),st=$('stage');if(!sz)return;st.style.transform=`scale(${zoom})`;sz.style.width=dims.w*zoom+'px';sz.style.height=dims.h*zoom+'px';
   const wr=$('wrap');sz.style.marginLeft=Math.max(0,(wr.clientWidth-dims.w*zoom)/2)+'px'}
-function setZoom(z){zoom=Math.min(2.2,Math.max(.3,z));applyZoom()}
+function setZoom(z){zoom=Math.min(2.2,Math.max(.15,z));applyZoom()}
 function centerOn(id,smooth=true){const q=pos[id],wr=$('wrap');if(!q)return;const ml=parseFloat($('sizer').style.marginLeft)||0;
-  wr.scrollTo({left:ml+(q.x+W/2)*zoom-wr.clientWidth/2,top:(q.y+H/2)*zoom-(wr.clientHeight-(sel?120:0))/2,behavior:smooth?'smooth':'auto'})}
-function fit(){const wr=$('wrap');setZoom(Math.min(wr.clientWidth/dims.w,(wr.clientHeight-60)/dims.h,1.1));wr.scrollTo({left:0,top:0})}
+  wr.scrollTo({left:ml+(q.x+W/2)*zoom-wr.clientWidth/2,top:52+(q.y+H/2)*zoom-(wr.clientHeight-(sel?120:0))/2,behavior:smooth?'smooth':'auto'})}
+function fit(){const wr=$('wrap');setZoom(Math.min(wr.clientWidth/dims.w,(wr.clientHeight-180)/dims.h,1.1));wr.scrollTo({left:0,top:0})}
 
 function renderPeek(){const pk=$('peek'),p=sel&&BY.get(sel);
   if(!p){pk.innerHTML=`<div class="hint">${ic('hand',20)}인물을 탭한 뒤 + 버튼으로 가족을 추가하세요</div>`}
@@ -482,10 +503,17 @@ function quickAdd(k,p){const id=nid(),sp=BY.get(p.spouseId);
 
 /* ---------- data ---------- */
 function persistLocal(){try{localStorage.setItem('ftree2',JSON.stringify({people,settings}))}catch(e){}}
+function toRecord(p){const src=SRC[p.id]||{},tree=src[TREE]!==undefined?TREE:p.id.slice(0,36),lid=src[tree]!==undefined?src[tree]:p.id.slice(37);
+  const ref=g=>{if(!g)return undefined;const s2=SRC[g];if(s2&&s2[tree]!==undefined)return s2[tree];if(g.slice(0,36)===tree)return g.slice(37);return g};
+  const r={...p,id:lid,tree,fatherId:ref(p.fatherId),motherId:ref(p.motherId),spouseId:ref(p.spouseId)};if(tree!==TREE)delete r.me;
+  Object.keys(r).forEach(k=>{if(r[k]===undefined||r[k]==='')delete r[k]});return r}
 async function write(list){const next=people.slice();list.forEach(o=>{const i=next.findIndex(p=>p.id===o.id);if(i<0)next.push(o);else next[i]=o});setPeople(next);renderAll();
-  if(!list.length)return;const{error}=await sb.rpc('ft_save',{code:CODE,items:JSON.parse(JSON.stringify(list))});if(error)return toast(error.message.includes('bad_code')?'초대코드가 바뀌었어요. 다시 들어와 주세요':'저장하지 못했어요. 인터넷 연결을 확인해 주세요');ping()}
+  if(!list.length)return;const recs=list.map(toRecord);recs.forEach((r,i)=>{SRC[list[i].id]=SRC[list[i].id]||{[r.tree]:r.id}});
+  const{error}=await sb.rpc('ft_save',{code:CODE,items:JSON.parse(JSON.stringify(recs))});if(error)return toast(error.message.includes('bad_code')?'초대코드가 바뀌었어요. 다시 들어와 주세요':'저장하지 못했어요. 인터넷 연결을 확인해 주세요');ping(recs.map(r=>r.tree))}
 async function remove(id){const ch=[];people.forEach(p=>{if(p.id===id)return;const c={...p};let m=false;['fatherId','motherId','spouseId'].forEach(k=>{if(c[k]===id){delete c[k];m=true}});if(m)ch.push(c)});
-  setPeople(people.filter(p=>p.id!==id));const{error}=await sb.rpc('ft_delete',{code:CODE,pid:id});if(error)toast('삭제하지 못했어요');await write(ch);toast('삭제했어요')}
+  const src=SRC[id]||{[id.slice(0,36)]:id.slice(37)};setPeople(people.filter(p=>p.id!==id));let bad=false;
+  for(const [t,pid] of Object.entries(src)){const{error}=await sb.rpc('ft_delete',{code:CODE,pid,ptree:t});if(error)bad=true}
+  delete SRC[id];if(bad)toast('삭제하지 못했어요');await write(ch);ping(Object.keys(src));toast('삭제했어요')}
 async function saveSettings(){renderHeader();const{error}=await sb.rpc('ft_settings',{code:CODE,s:JSON.parse(JSON.stringify(settings))});if(error)toast('저장하지 못했어요');else ping()}
 
 /* ---------- kin view ---------- */
@@ -594,7 +622,8 @@ function renderSet(){const me=meP();
   <div class="box"><b>가족 초대</b><p class="note">가족에게 아래 링크와 초대코드를 보내면 함께 보고 고칠 수 있어요. 누가 고치든 다른 가족 화면에도 바로 반영돼요.</p>
    <div class="dbox" style="margin:8px 0"><div style="flex:1"><span>초대코드</span><b style="letter-spacing:2px">${esc(CODE)}</b></div></div>
    <div class="btns"><button class="bp" data-act="invite">${ic('copy',20)}초대 문구 복사</button><button class="bs" data-act="chcode">코드 바꾸기</button></div>
-   <button class="bs wide" style="margin-top:10px" data-act="leave">이 기기에서 나가기</button></div>
+   <button class="bs wide" style="margin-top:10px" data-act="leave">다른 코드로 들어가기 (로그아웃)</button></div>
+  ${linkBox()}
   <div class="box"><b>백업</b><p class="note">가족 정보는 서버에 저장돼 다른 기기에서도 보여요. 만일을 위해 데이터를 복사해 메모장 등에 보관할 수 있어요.</p>
    <div class="btns"><button class="bs" data-act="backup">${ic('copy',20)}데이터 복사</button><button class="bs" data-act="restore">복원하기</button></div></div>
   <p class="note" style="text-align:center">${people.length}명 · 음력은 기기의 음력 달력으로 계산해요</p>`}
@@ -662,6 +691,9 @@ function setTab(t){tab=t;[['tree','vTree'],['kin','vKin'],['day','vDay'],['set',
 document.addEventListener('click',e=>{
   const c=e.target.closest('.c');if(c&&$('stage').contains(c)){const id=c.dataset.id;hl=null;sel=sel===id?null:id;renderTree();if(sel)centerOn(sel);return}
   const q=e.target.closest('[data-qa]');if(q&&sel)return quickAdd(q.dataset.qa,BY.get(sel));
+  const sf=e.target.closest('[data-sf]');if(sf){sideF=sf.dataset.sf;sel=null;renderTree();const first=people.filter(p=>sideF==='all'||SIDE[p.id]===sideF).sort((a,b)=>pos[a.id]?.y-pos[b.id]?.y||pos[a.id]?.x-pos[b.id]?.x)[0];if(first&&sideF!=='all')centerOn(first.id);return}
+  const ul=e.target.closest('[data-unlink]');if(ul){if(ul.dataset.c!=='1'){ul.dataset.c='1';ul.textContent='한 번 더 누르면 끊어요';return}
+    sb.rpc('ft_disconnect',{code:CODE,other:ul.dataset.unlink}).then(async({error})=>{if(error)return toast('끊지 못했어요');const t=ul.dataset.unlink;await refresh();ping([t]);toast('연결을 끊었어요');renderSet()});return}
   const df=e.target.closest('[data-df]');if(df){dayF=df.dataset.df;return renderDay()}
   const ev=e.target.closest('[data-ev]');if(ev)return evSheet($('day')._ev[+ev.dataset.ev]);
   const kb=e.target.closest('[data-kb]');if(kb){kinB=kb.dataset.kb;kinA=meP().id;renderKin();$('vKin').scrollTo({top:0,behavior:'smooth'});return}
@@ -670,6 +702,8 @@ document.addEventListener('click',e=>{
   if(act==='zin')return setZoom(zoom*1.2);if(act==='zout')return setZoom(zoom/1.2);if(act==='fit')return fit();
   if(act==='me'){const m=meP();if(m){setTab('tree');centerOn(m.id)}return}
   if(act==='book')return openBook();
+  if(act==='link')return linkFlow();
+  if(act==='rgToggle'){showRg=!showRg;try{localStorage.setItem('ft_rg',showRg?'1':'0')}catch(e){}return renderTree()}
   if(act==='install'){if(instEvt){instEvt.prompt();instEvt.userChoice.finally(()=>{instEvt=null;renderSet()})}return}
   if(act==='invite'){const t=`${settings.title||'우리 가족'} 가계도에 초대해요!\n링크: ${location.origin+location.pathname}\n초대코드: ${CODE}`;navigator.clipboard?.writeText(t).then(()=>toast('복사했어요. 카톡이나 문자로 보내세요'),()=>toast('복사하지 못했어요'));return}
   if(act==='leave'){try{localStorage.removeItem('ft_code')}catch(e){}location.reload();return}
@@ -726,23 +760,68 @@ function installBox(){if(standalone())return `<div class="box"><b>앱으로 설�
   if(instEvt)return `<div class="box"><b>앱으로 설치</b><p class="note">홈 화면에 아이콘이 생기고, 주소창 없이 앱처럼 열려요.</p><button class="bp wide" data-act="install">${ic('down',20)}홈 화면에 설치</button></div>`;
   if(isIOS)return `<div class="box"><b>앱으로 설치 (아이폰)</b><p class="note">사파리 아래쪽 <b>공유 버튼(네모에 위 화살표)</b>을 누르고 <b>‘홈 화면에 추가’</b>를 고르세요. 홈 화면의 ‘가계도’ 아이콘으로 앱처럼 열려요.</p></div>`;
   return `<div class="box"><b>앱으로 설치</b><p class="note">크롬 메뉴(⋮)에서 <b>‘앱 설치’</b> 또는 <b>‘홈 화면에 추가’</b>를 누르세요. 삼성 인터넷은 메뉴 → ‘현재 페이지 추가’ → ‘홈 화면’이에요.</p></div>`}
-function ping(){try{chan&&chan.send({type:'broadcast',event:'changed',payload:{}})}catch(e){}}
+let TREES=[],LINKS=[],SRC={};const CH={};
+function linkBox(){const direct=new Set(LINKS.map(l=>l.a===TREE?l.b:l.a)),others=TREES.filter(t=>t.id!==TREE);
+  return `<div class="box"><b>가계도 연결</b><p class="note">아내·형제가 각자 만든 가계도를 이어 붙여요. 두 가계도에 모두 있는 사람(예: 아내 본인)을 골라 연결하면 하나로 이어져 보이고, 연결된 가족끼리 서로 보고 고칠 수 있어요.</p>
+  ${others.map(t=>`<div class="row" style="min-height:52px;padding:6px 2px"><span class="nm"><b>${esc(t.title||'이름 없는 가계도')}</b><span class="s">${direct.has(t.id)?'연결됨':'다른 가계도를 거쳐 연결됨'}</span></span>${direct.has(t.id)?`<button class="lnk" style="color:#d92d20" data-unlink="${esc(t.id)}">연결 끊기</button>`:''}</div>`).join('')}
+  <button class="bp wide" style="margin-top:6px" data-act="link">${ic('path',20)}가계도 연결하기</button></div>`}
+async function linkFlow(){const o=sheet(`<div class="sh-h"><b>가계도 연결하기</b></div><p class="note">연결할 가계도의 코드를 입력하세요. 아내나 형이 ‘내 가계도 만들기’로 만든 코드예요.</p>
+  <input class="inp" id="lkCode" placeholder="상대 가계도 코드" autocomplete="off" autocapitalize="characters"><button class="bp wide" style="margin-top:10px" data-lk1>다음</button><div id="lkStep"></div><p class="note" id="lkMsg" style="color:#d92d20"></p>`);
+  let oc='',theirs=[];
+  o.addEventListener('click',async e=>{
+    if(e.target.closest('[data-lk1]')){oc=$('lkCode').value.trim();if(!oc)return;$('lkMsg').textContent='확인 중…';const{data,error}=await sb.rpc('ft_open',{code:oc});
+      if(error){$('lkMsg').textContent=error.message.includes('bad_code')?'코드가 맞지 않아요':'연결하지 못했어요';return}
+      if(data.tree===TREE){$('lkMsg').textContent='지금 보고 있는 가계도의 코드예요';return}$('lkMsg').textContent='';
+      theirs=(data.people||[]).filter(p=>p.tree===data.tree);const title=(data.trees||[]).find(t=>t.id===data.tree)?.title||'상대 가계도';
+      const mine=people.slice().sort((a,b)=>a.name.localeCompare(b.name,'ko'));let pm='',pt='';
+      for(const a of mine){const t=theirs.find(x=>x.name===a.name);if(t){pm=a.id;pt=t.id;break}}
+      $('lkStep').innerHTML=`<div class="dbox" style="margin-top:14px"><div><span>찾은 가계도</span><b>${esc(title)}</b><span>${theirs.length}명</span></div></div>
+       <p class="note">두 가계도에 모두 있는 <b>같은 사람</b>을 골라 주세요.</p>
+       <label class="f">내 가계도에서<select id="lkMine">${mine.map(p=>`<option value="${esc(p.id)}"${p.id===pm?' selected':''}>${esc(p.name)}${labelFor(p)?' ('+esc(labelFor(p))+')':''}</option>`).join('')}</select></label>
+       <label class="f">${esc(title)}에서<select id="lkTheirs">${theirs.map(p=>`<option value="${esc(p.id)}"${p.id===pt?' selected':''}>${esc(p.name)}${p.me?' (본인)':''}</option>`).join('')}</select></label>
+       <button class="bp wide" data-lk2>같은 사람으로 연결</button>`}
+    if(e.target.closest('[data-lk2]')){const{error}=await sb.rpc('ft_connect',{code:CODE,other_code:oc,mine:$('lkMine').value,theirs:$('lkTheirs').value});
+      if(error){$('lkMsg').textContent='연결하지 못했어요. 다시 시도해 주세요';return}closeOv(o);await refresh();ping(TREES.map(t=>t.id));toast('가계도를 연결했어요');setTab('tree')}})}
+function ping(trees){[...new Set([TREE,...(trees||[])])].forEach(t=>{try{CH[t]&&CH[t].send({type:'broadcast',event:'changed',payload:{}})}catch(e){}})}
+function ingest(data){TREE=data.tree;TREES=data.trees||[];LINKS=data.links||[];
+  const raw=(data.people||[]).map(p=>({...p,gid:p.tree+':'+p.id})),has=new Set(raw.map(r=>r.gid)),par={};
+  const f=x=>{while(par[x]&&par[x]!==x)x=par[x];return x},rank=g=>g.startsWith(TREE+':')?0:1;
+  (data.same||[]).forEach(({a,b})=>{if(!has.has(a)||!has.has(b))return;const ra=f(a),rb=f(b);if(ra===rb)return;if(rank(rb)<rank(ra))par[ra]=rb;else par[rb]=ra});
+  const gref=(r,v)=>v?(String(v).includes(':')?v:r.tree+':'+v):undefined;SRC={};const merged=new Map();
+  raw.forEach(r=>{const c=f(r.gid);(SRC[c]=SRC[c]||{})[r.tree]=r.id});
+  raw.sort((a,b)=>(f(a.gid)===a.gid?0:1)-(f(b.gid)===b.gid?0:1));
+  raw.forEach(r=>{const c=f(r.gid),d={...r};delete d.gid;delete d.tree;['fatherId','motherId','spouseId'].forEach(k=>{if(d[k])d[k]=f(gref(r,d[k]))});if(r.tree!==TREE)delete d.me;d.id=c;
+    const cur=merged.get(c);if(!cur)merged.set(c,d);else Object.keys(d).forEach(k=>{if(cur[k]===undefined||cur[k]==='')cur[k]=d[k]})});
+  const list=[...merged.values()],ids=new Set(list.map(p=>p.id));list.forEach(p=>['fatherId','motherId','spouseId'].forEach(k=>{if(p[k]&&!ids.has(p[k]))delete p[k]}));
+  setPeople(list);settings=data.settings||{}}
 async function refresh(){const{data,error}=await sb.rpc('ft_open',{code:CODE});if(error){if(error.message.includes('bad_code')){try{localStorage.removeItem('ft_code')}catch(e){}showJoin('초대코드가 바뀌었어요. 새 코드를 입력해 주세요.')}else if(!ready)$('hSub').textContent='연결하지 못했어요. 새로고침해 주세요';return false}
-  TREE=data.tree;ready=true;setPeople(data.people||[]);settings=data.settings||{};if(sel&&!BY.has(sel))sel=null;
+  ingest(data);ready=true;listen();if(sel&&!BY.has(sel))sel=null;
   if(!$('ovs').lastElementChild||!editCur)renderAll();else renderHeader();firstView();return true}
-function listen(){if(chan||!TREE)return;chan=sb.channel('tree-'+TREE,{config:{broadcast:{self:false}}}).on('broadcast',{event:'changed'},()=>refresh()).subscribe()}
-function showJoin(msg){const old=$('joinOv');if(old)old.remove();const o=openOv(`<div class="full" id="joinOv" style="align-items:center;justify-content:center;padding:24px;background:var(--bg)"><form id="jf" style="width:min(380px,100%);text-align:center">
-  <div style="display:flex;justify-content:center">${treeArt(150)}</div><h2 style="font-size:26px;margin:10px 0 4px">우리 가족 가계도</h2><p class="note" style="margin:0 0 20px">가족에게 받은 초대코드를 입력하세요</p>
+function listen(){TREES.map(t=>t.id).concat(TREE).forEach(t=>{if(!t||CH[t])return;CH[t]=sb.channel('tree-'+t,{config:{broadcast:{self:false}}}).on('broadcast',{event:'changed'},()=>refresh()).subscribe()})}
+function showJoin(msg){const old=$('joinOv');if(old)old.remove();const o=openOv(`<div class="full" id="joinOv" style="align-items:center;justify-content:center;padding:24px;background:var(--bg);overflow:auto"><div style="width:min(380px,100%);text-align:center">
+  <div style="display:flex;justify-content:center">${treeArt(130)}</div><h2 style="font-size:26px;margin:10px 0 14px">우리 가족 가계도</h2>
+  <div class="chips" style="justify-content:center"><button class="on" data-jm="in">코드로 들어가기</button><button data-jm="new">내 가계도 만들기</button></div>
+  <form id="jf"><p class="note" style="margin:4px 0 12px">가족에게 받은 초대코드나 내 가계도 코드를 입력하세요</p>
   <input class="inp" id="jCode" placeholder="예: HAN-ABC123" autocomplete="off" autocapitalize="characters" style="text-align:center;font-size:20px;letter-spacing:2px">
-  <p class="note" id="jMsg" style="color:#d92d20;min-height:22px;margin:8px 0">${esc(msg||'')}</p><button class="bp wide" type="submit">들어가기</button></form></div>`);
-  o.removeEventListener&&0;o.onclick=null;
-  $('jf').addEventListener('submit',async e=>{e.preventDefault();const c=$('jCode').value.trim();if(!c)return;$('jMsg').textContent='확인 중…';CODE=c;
-    const{data,error}=await sb.rpc('ft_open',{code:c});if(error){$('jMsg').textContent=error.message.includes('bad_code')?'초대코드가 맞지 않아요':'연결하지 못했어요. 인터넷을 확인해 주세요';return}
-    try{localStorage.setItem('ft_code',c)}catch(e){}o.remove();await refresh();listen()})}
+  <p class="note" id="jMsg" style="color:#d92d20;min-height:22px;margin:8px 0">${esc(msg||'')}</p><button class="bp wide" type="submit">들어가기</button></form>
+  <form id="jn" hidden style="text-align:start"><p class="note" style="margin:4px 0 12px;text-align:center">내 가족을 따로 적고, 나중에 남편·형제 가계도와 연결할 수 있어요</p>
+  <label class="f">가계도 이름<input id="nTitle" placeholder="예: 김해 김씨 가족" autocomplete="off"></label>
+  <div class="g2"><label class="f">내 이름<input id="nName" autocomplete="off"></label><label class="f">성별<select id="nGen"><option value="m">남</option><option value="f">여</option></select></label></div>
+  <label class="f">내 가계도 코드 (6자 이상)<input id="nCode" placeholder="예: KIM-1234" autocomplete="off" autocapitalize="characters"></label>
+  <p class="note" style="margin-top:-6px">이 코드가 로그인 비밀번호 역할을 해요. 이 코드를 아는 가족만 보고 고칠 수 있어요.</p>
+  <p class="note" id="nMsg" style="color:#d92d20;min-height:22px;margin:8px 0"></p><button class="bp wide" type="submit">만들고 들어가기</button></form></div></div>`);
+  o.onclick=e=>{const m=e.target.closest('[data-jm]');if(!m)return;o.querySelectorAll('[data-jm]').forEach(b=>b.classList.toggle('on',b===m));$('jf').hidden=m.dataset.jm!=='in';$('jn').hidden=m.dataset.jm!=='new'};
+  const enter=async c=>{CODE=c;try{localStorage.setItem('ft_code',c)}catch(e){}o.remove();await refresh()};
+  $('jf').addEventListener('submit',async e=>{e.preventDefault();const c=$('jCode').value.trim();if(!c)return;$('jMsg').textContent='확인 중…';
+    const{error}=await sb.rpc('ft_open',{code:c});if(error){$('jMsg').textContent=error.message.includes('bad_code')?'코드가 맞지 않아요':'연결하지 못했어요. 인터넷을 확인해 주세요';return}enter(c)});
+  $('jn').addEventListener('submit',async e=>{e.preventDefault();const t=$('nTitle').value.trim(),n=$('nName').value.trim(),c=$('nCode').value.trim(),m=$('nMsg');
+    if(!n)return m.textContent='내 이름을 적어 주세요';if(c.replace(/\s/g,'').length<6)return m.textContent='코드는 6자 이상으로 정해 주세요';m.textContent='만드는 중…';
+    const{error}=await sb.rpc('ft_create',{code:c,title:t||n+' 님의 가계도',me:{name:n,gen:$('nGen').value}});
+    if(error){m.textContent=error.message.includes('code_taken')?'이미 쓰는 코드예요. 다른 코드로 정해 주세요':'만들지 못했어요. 인터넷을 확인해 주세요';return}enter(c)})}
 (async()=>{if(!sb){$('hSub').textContent='연결 도구를 불러오지 못했어요. 새로고침해 주세요';return}
   try{CODE=localStorage.getItem('ft_code')||''}catch(e){}
   if(!CODE){$('hSub').textContent='초대코드를 입력해 주세요';return showJoin()}
-  if(await refresh())listen()})();
+  await refresh()})();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CODE&&ready)refresh()});
 setInterval(()=>{if(CODE&&ready&&document.visibilityState==='visible'&&!editCur)refresh()},60000);
 }
